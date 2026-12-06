@@ -6,7 +6,7 @@ const Spel = { zaad: null, rng: null };
 function initialState() {
   // 0 = klok uit. Online nog zonder klok: elke browser zou zijn eigen tijd bijhouden.
   const ms = currentMode === 'online' ? 0 : S('clockMinutes') * 60000;
-  return { turn:'p1', turnN:0, actionsLeft:1, units:{}, bench:{p1:[],p2:[]}, hc:{p1:[],p2:[]}, selected:null, legalTargets:new Set(), pendingDeploy:null, naZet:null, over:false, mode: currentMode, aiThinking: false, locked: false, plates:{p1:[],p2:[]}, usedPlates:{p1:[],p2:[]}, counterAttack:{p1:false,p2:false}, plateUsed:false, pendingPlate:null, mpBonus:{}, warcry:{p1:false,p2:false}, firstMoveDone:false, animating:null, pendingFX:[], craters:[], portals:[], clock: ms ? { p1:ms, p2:ms } : null };
+  return { turn:'p1', turnN:0, actionsLeft:1, units:{}, bench:{p1:[],p2:[]}, hc:{p1:[],p2:[]}, selected:null, legalTargets:new Set(), pendingDeploy:null, naZet:null, evoVraag:null, over:false, mode: currentMode, aiThinking: false, locked: false, plates:{p1:[],p2:[]}, usedPlates:{p1:[],p2:[]}, counterAttack:{p1:false,p2:false}, plateUsed:false, pendingPlate:null, mpBonus:{}, warcry:{p1:false,p2:false}, firstMoveDone:false, animating:null, pendingFX:[], craters:[], portals:[], clock: ms ? { p1:ms, p2:ms } : null };
 }
 
 // ===== Schaakklok (Duel-regel: 5 min per speler; tijd op = verlies) =====
@@ -54,27 +54,8 @@ function paintClocks() {
 // Statussen genezen in het P.C.; level blijft behouden.
 // Duel-regel: maar ÉÉN special condition tegelijk — een nieuwe vervangt de
 // oude. 'wait' en 'bulwark' zijn geen conditions en blijven staan.
-function immuneTo(u, st) {
-  const ab = abilityOf(u);
-  if (st === 'sleep' && (ab === 'insomnia' || ab === 'icewall')) return true;
-  if ((st === 'burn' || st === 'frozen') && ab === 'icewall') return true;
-  if (st === 'paralysis' && ab === 'grounding') return true;
-  return false;
-}
-
-function applyCondition(u, st) {
-  const SPECIAL = ['poison','badlypoison','burn','paralysis','confusion','sleep','frozen','curse'];
-  if (st === 'wait') { markWait(u); return; }
-  if (immuneTo(u, st)) return;
-  if (!SPECIAL.includes(st)) { if (!u.status.includes(st)) u.status.push(st); return; }
-  u.status = u.status.filter(s => !SPECIAL.includes(s));
-  u.status.push(st);
-}
-
-// Wacht en KO: src/regels/acties.js (één regel voor gevechten, kaarten en beurtwissel).
-function markWait(u) { Regels.markWait(state, u); }
-
-function koUnit(u) { Regels.pasToe(state, UNIT_DEFS, { e: 'ko', uid: u.uid }); }
+// Die regels (KO, Wacht, statussen en immuniteiten) staan in src/regels/
+// (acties.js en status.js): één regel voor gevechten, kaarten en beurtwissel.
 
 let deckSel = { units: [], plates: [], evos: {} };
 let deckStage = 'p1';      // hotseat: eerst P1, dan P2

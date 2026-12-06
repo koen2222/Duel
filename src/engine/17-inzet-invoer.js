@@ -330,21 +330,15 @@ function onNodeTap(nodeKey) {
     state.locked = true;
     const u = state.units[state.selected];
     meldZet({ t: 'zet', uid: u.uid, punt: nodeKey });
+    // Een vijand op dat punt: aanvallen, vanaf het dichtstbijzijnde punt ernaast
+    // (al een stap gezet? dan met de MP die er nog over is). Anders een stap naar
+    // een leeg punt, waarna je misschien nog mag aanvallen (state.naZet). Wat er
+    // gebeurt, bepalen de regels (voerUit en src/regels/acties.js).
     const targetUnit = unitAt(nodeKey);
-    // Al een stap gezet? Dan rekent de aanval met de MP die er nog over is.
-    const rest = (state.naZet && state.naZet.uid === u.uid) ? state.naZet.mp : undefined;
-
     if (targetUnit && targetUnit.owner !== u.owner) {
-      const standNode = standplaatsVoor(u, nodeKey, rest);
-      if (!standNode) { state.locked = false; return; }
-      state.naZet = null; state.legalTargets = new Set();
-      if (standNode !== u.node) { moveUnit(u, standNode).then(() => { state.actionsLeft--; runCombat(u, targetUnit); }); }
-      else { state.actionsLeft--; runCombat(u, targetUnit); }
-      return;
+      const rest = (state.naZet && state.naZet.uid === u.uid) ? state.naZet.mp : undefined;
+      if (!standplaatsVoor(u, nodeKey, rest)) { state.locked = false; return; }
     }
-
-    // Een stap naar een leeg punt: de regels bepalen of je daarna nog mag aanvallen
-    // (state.naZet, zie voerUit en src/regels/acties.js).
     state.legalTargets = new Set();
     voerUit({ t: 'zet', uid: u.uid, punt: nodeKey });
   }

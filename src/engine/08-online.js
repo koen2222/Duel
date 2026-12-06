@@ -35,7 +35,7 @@ const Online = {
   zaad: null,          // startgetal van de gedeelde toevalsbron (Spel.rng, zie 09-staat.js)
   wachtrij: [],        // zetten van de tegenstander die nog moeten worden afgespeeld
   evoAntwoorden: [],   // evolutiekeuzes van de tegenstander die al binnen zijn
-  evoWachter: null,    // vraagEvolutie() voor een figuur van de tegenstander wacht hierop
+  evoWachter: null,    // kiesEvolutie() voor een figuur van de tegenstander wacht hierop
   afspelen: false,     // true terwijl we een zet van de tegenstander uitvoeren
   pompTimer: null,
 };

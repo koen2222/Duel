@@ -70,16 +70,9 @@ function ketenLagen(key) {
   }
   return lagen;
 }
-// De bonus van mid-potje evolueren: +10 schade op wit/goud, +1 ster op paars.
-// Precies zoals Duel: daarom loont het om KLEIN te beginnen en door te groeien
-// in plaats van meteen de eindvorm op te stellen.
-function evolutieBonus(slots) {
-  return slots.map(s => {
-    if (s.k === 'white' || s.k === 'gold') return { ...s, v: (s.v || 0) + 10 };
-    if (s.k === 'purple') return { ...s, stars: (s.stars || 1) + 1 };
-    return { ...s };
-  });
-}
+// De bonus van mid-potje evolueren: +10 schade op wit/goud, +1 ster op paars
+// (evolutieBonus in src/regels/gevecht.js). Precies zoals Duel: daarom loont het
+// om KLEIN te beginnen en door te groeien in plaats van meteen de eindvorm op te stellen.
 // EVO-END (marker voor headless tests — niet verwijderen)
 
 const PRICE = { C:100, U:200, R:400 };

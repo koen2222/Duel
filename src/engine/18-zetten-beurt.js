@@ -64,9 +64,11 @@ function deployTargets(u) { return Regels.deployTargets(state, UNIT_DEFS, u); }
 // Eén pad voor speler, AI en online: src/regels/acties.js bepaalt wat een zet
 // tot gevolg heeft (een lijst gebeurtenissen). Hier spelen we die één voor één
 // af, met dezelfde animaties als vroeger, en passen we ze toe op de staat.
+// Waar de schijven in een gevecht stoppen, trekken de regels uit de
+// toevalsbron van het potje (Spel.rng, zie 09-staat.js).
 function voerUit(actie) {
   let events;
-  try { events = Regels.beslis(state, UNIT_DEFS, actie); }
+  try { events = Regels.beslis(state, UNIT_DEFS, actie, Spel.rng); }
   catch (e) {
     console.error(e);
     state.locked = false; renderAll();
@@ -75,6 +77,12 @@ function voerUit(actie) {
   }
   return speelAf(events).then(() => {
     if (state.over) return;
+    // Gevecht gewonnen en de evolutie hangt eronder: eerst kiezen (zie kiesEvolutie)
+    const vraag = events.find(ev => ev.e === 'evoVraag');
+    if (vraag) {
+      const u = state.units[vraag.uid];
+      return kiesEvolutie(u).then(ja => voerUit({ t: 'evo', uid: u.uid, ja, level: evoLevel(u) }));
+    }
     const naZet = events.find(ev => ev.e === 'naZet');
     if (naZet) {
       // Nog niet klaar: met de rest van je MP mag je nog aanvallen (zie AANVALLEN NA EEN STAP)
@@ -89,7 +97,7 @@ function voerUit(actie) {
       renderAll();
       return;
     }
-    if (actie.t === 'zet' || actie.t === 'klaar') { state.selected = null; state.legalTargets = new Set(); }
+    if (actie.t === 'zet' || actie.t === 'klaar' || actie.t === 'evo') { state.selected = null; state.legalTargets = new Set(); }
     state.locked = false;
     maybeAutoEndTurn();
     renderAll();
@@ -132,11 +140,27 @@ function speelEvent(ev) {
     case 'ko':
       toonKO(ev);
       return;
+    case 'gevecht':
+      return speelGevecht(ev);   // 19-gevecht.js: schijven, aanvallen, daarna de gevolgen
+    case 'evolutie': {
+      const van = unitName(u.defKey);
+      pas();
+      sfx('evolve');
+      if (u.node && NODES[u.node]) queueFX(NODES[u.node].x, NODES[u.node].y, 'evolutie:' + u.owner);
+      toast(tr(`${van} evolueert tot ${unitName(ev.naar)}!`, `${van} evolves into ${unitName(ev.naar)}!`));
+      return;
+    }
+    case 'levelUp':
+      pas();
+      sfx('levelup');
+      if (u.node && NODES[u.node]) queueFX(NODES[u.node].x, NODES[u.node].y, 'level:' + u.level);
+      toast(`${unitName(u.defKey)} → Level ${u.level}!`);
+      return;
     case 'einde':
       endMatch(ev.winnaar, ev.soort);
       return;
     default:
-      pas();   // status, actieGedaan, naZet, naZetKlaar, beurtWissel
+      pas();   // status, actieGedaan, naZet, naZetKlaar, aanval, evoVraag, evoAntwoord, gevechtKlaar, beurtWissel
   }
 }
 
@@ -207,8 +231,9 @@ function checkSurround() {
   }
 }
 
-// Na een gevecht of kaart (die lopen nog via de oude weg; #9 stap 4). Inzetten
-// en lopen gaan via voerUit(), waar src/regels/acties.js hetzelfde doet.
+// Na een kaart die de beurt beëindigt (kaarten lopen nog via de oude weg; #9
+// stap 4c). Zetten en gevechten gaan via voerUit(), waar src/regels/acties.js
+// hetzelfde doet.
 function afterAction() {
   state.firstMoveDone = true;
   checkSurround();
