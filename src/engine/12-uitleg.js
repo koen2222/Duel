@@ -7,7 +7,8 @@ const HELP_NL = [
   { h:'Je beurt: één actie', p:[
     'Per beurt doe je <b>precies één ding</b>: een figuur verplaatsen, een figuur inzetten vanaf de zijkant, of met een figuur aanvallen.',
     'Een <b>kaart</b> (rechtsonder op tafel) kost géén actie — je mag er één per beurt spelen. Speel hem <b>vóór</b> je zet, want zodra je zet erop zit gaat de beurt vanzelf door.',
-    'De kaarten van je tegenstander liggen linksboven met de rug omhoog: je ziet wel hoevéél hij er heeft, niet welke.',
+    '<b>Tik op een kaart</b> en hij vouwt open: je leest wat hij doet en kiest dan pas <b>Speel kaart</b> of <b>Terug</b>.',
+    'De kaarten van je tegenstander liggen linksboven met de rug omhoog: je ziet wel hoevéél hij er heeft, niet welke. Bij <b>hotseat</b> zitten jullie aan hetzelfde scherm; dan tik je die stapel aan om ze te bekijken.',
     'De allereerste zet van het potje kost <b>1 MP extra</b>, zodat wie begint geen gratis voorsprong krijgt.' ]},
   { h:'Je moet elke beurt iets doen', p:[
     'Passen bestaat niet: elke beurt verplaats je één figuur, of je zet er één in. Kun je helemaal <b>niets</b> meer, dan verlies je.',
@@ -18,7 +19,8 @@ const HELP_NL = [
     'Inzetten doe je via je eigen <b>entry-punten</b> in de hoeken. Dat kost 1 MP; met je resterende MP mag je meteen doorlopen naar een leeg punt.',
     'Je kunt niet op een bezet punt landen. Sommige figuren hebben een ability waarmee ze er wél <b>doorheen</b> lopen.' ]},
   { h:'Gevechten: de draaischijf', p:[
-    'Loop je op een vijand af, dan draaien <b>beide schijven</b>. Waar de pijl landt, bepaalt wat er gebeurt.',
+    'Loop je op een vijand af, dan draaien <b>beide schijven</b>. Waar de pijl landt, bepaalt wat er gebeurt. Een aanval kost één stap: je loopt de vijand in.',
+    'Vijanden die je kunt aanvallen krijgen een <b>rood vizier</b> zodra je een figuur kiest. Zet je eerst een stap en heb je daarna nog MP over, dan blijven de vijanden die je nog haalt rood: tik er een aan om te vechten, of tik op je eigen figuur (of <b>Niet aanvallen</b>) om te stoppen.',
     'De grootte van een vak is precies de kans erop — een groot wit vak betekent dus vaak raak.',
     'Wil je een schijf van tevoren zien? <b>Houd een figuur even vast</b> op het bord — ook die van je tegenstander. Je ziet dan de schijf zoals hij nú draait, inclusief het effect van een status.' ]},
   { h:'Wat je ziet tijdens een gevecht', p:[
@@ -75,7 +77,8 @@ const HELP_EN = [
   { h:'Your turn: one action', p:[
     'Each turn you do <b>exactly one thing</b>: move a figure, send one in from the side, or attack with a figure.',
     'A <b>plate</b> (bottom-right of the table) costs no action — you may play one per turn. Play it <b>before</b> you move, because as soon as your move lands the turn passes.',
-    'Your opponent’s plates sit top-left face-down: you see how many, not which.',
+    '<b>Tap a plate</b> and it unfolds: read what it does, then choose <b>Play plate</b> or <b>Back</b>.',
+    'Your opponent’s plates sit top-left face-down: you see how many, not which. In <b>hotseat</b> you share one screen, so tap that pile to look at them.',
     'The very first move of the match costs <b>1 extra MP</b>, so going first is not a free lead.' ]},
   { h:'You must act every turn', p:[
     'Passing is not allowed: every turn you move a figure, or you send one in. If you can do <b>nothing</b> at all, you lose.',
@@ -86,7 +89,8 @@ const HELP_EN = [
     'You send in through your own <b>entry points</b> in the corners. That costs 1 MP; leftover MP can walk onto an empty point right away.',
     'You cannot land on an occupied point. Some figures have an ability that lets them walk <b>through</b> others.' ]},
   { h:'Battles: the spinning disc', p:[
-    'Walk onto an enemy and <b>both discs</b> spin. Where the pointer lands decides what happens.',
+    'Walk onto an enemy and <b>both discs</b> spin. Where the pointer lands decides what happens. An attack costs one step: you walk into the foe.',
+    'Foes you can attack get a <b>red sight</b> as soon as you pick a figure. Take a step first with MP left over, and the foes you can still reach stay red: tap one to fight, or tap your own figure (or <b>Don’t attack</b>) to stop.',
     'The size of a wedge is exactly its chance — a big white wedge means you often hit.',
     'Want to see a disc first? <b>Hold a figure</b> on the board — including the opponent’s. You see the disc as it spins now, including status.' ]},
   { h:'What you see in a battle', p:[

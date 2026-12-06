@@ -109,9 +109,36 @@ function onDeployComplete(u) {
   }
 }
 
-function legalMoves(u) { return Regels.legalMoves(state, UNIT_DEFS, u); }
+// `budget` (optioneel): rekenen met minder MP dan normaal — na een stap is dat
+// wat er nog over is (zie aanvalsDoelen en state.naZet).
+function legalMoves(u, budget) { return Regels.legalMoves(state, UNIT_DEFS, u, budget); }
 
-function standplaatsVoor(u, doel) { return Regels.standplaatsVoor(state, UNIT_DEFS, u, doel); }
+function standplaatsVoor(u, doel, budget) { return Regels.standplaatsVoor(state, UNIT_DEFS, u, doel, budget); }
+
+// ==========================================
+// AANVALLEN NA EEN STAP
+// Koen: "op het moment dat je beweegt moet je kunnen aanvallen", zolang je
+// nog genoeg MP hebt. Een aanval kost hier al één stap (je loopt de vijand
+// in), dus: loop je naar een leeg punt en heb je daarna nog MP over, dan blijft
+// je figuur geselecteerd en krijgt elke vijand die je met de rest nog haalt een
+// rood vizier. Tik er een aan om te vechten, of tik op je eigen figuur (of
+// "Niet aanvallen") om te stoppen. Het bereik is precies wat je in één keer
+// ook had gehaald — je kiest nu alleen zelf de route en de standplaats.
+// state.naZet = { uid, mp } zolang die keuze openstaat.
+// ==========================================
+function aanvalsDoelen(u, budget) { return Regels.aanvalsDoelen(state, UNIT_DEFS, u, budget); }
+// Wat mag deze figuur nu? Tijdens state.naZet alleen nog aanvallen met de rest.
+function doelenVan(u) {
+  return (state.naZet && state.naZet.uid === u.uid) ? aanvalsDoelen(u, state.naZet.mp) : legalMoves(u);
+}
+// Geen aanval na de stap: de zet is af.
+function naZetKlaar() {
+  if (!state.naZet || state.locked || state.over || !magHandelen()) return;
+  meldZet({ t: 'klaar', uid: state.naZet.uid });
+  state.naZet = null; state.selected = null; state.legalTargets = new Set();
+  state.actionsLeft--;
+  afterAction();
+}
 
 function unitAt(k) { return Regels.unitAt(state, k); }
 
@@ -178,7 +205,7 @@ function endTurn() {
   }
   state.turn = ending==='p1'?'p2':'p1';
   state.turnN = turnN + 1;
-  state.actionsLeft = 1; state.selected = null; state.pendingDeploy = null; state.legalTargets = new Set();
+  state.actionsLeft = 1; state.selected = null; state.pendingDeploy = null; state.legalTargets = new Set(); state.naZet = null;
   state.plateUsed = false; state.pendingPlate = null; state.mpBonus = {}; state.warcry = { p1:false, p2:false };
   for (const u of Object.values(state.units)) u.fx = {};   // plate-effecten gelden 'deze beurt'
   // Shed Skin: wis special conditions aan het begin van jouw beurt

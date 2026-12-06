@@ -97,7 +97,8 @@ const PLATE_ICONS = {
   clearwait:['#94a3b8', '<path d="M7 12 h10 M12 7 v10" stroke-width="2.2"/><circle cx="12" cy="12" r="8" stroke-width="1.5" stroke-dasharray="3 2"/>'],
   tropic:   ['#4ade80', '<path d="M12 4 C8 9 8 14 12 20 C16 14 16 9 12 4 Z" stroke-width="1.7"/><path d="M7 12 H17" stroke-width="1.4"/>'],
   // Bijzonder
-  recycle:  ['#34d399', '<path d="M7 8 L4.5 12 L9 12 M17 16 L19.5 12 L15 12" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 12 a5 5 0 0 1 8.5 -2.5 M15 12 a5 5 0 0 1 -8.5 2.5" stroke-width="1.8"/>']
+  counter:  ['#f87171', '<circle cx="12" cy="12" r="8" stroke-width="1.6" stroke-dasharray="4 2.6"/><path d="M8 16 L16 8 M11 8 H16 V13" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>'],
+  recycle: ['#34d399', '<path d="M7 8 L4.5 12 L9 12 M17 16 L19.5 12 L15 12" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 12 a5 5 0 0 1 8.5 -2.5 M15 12 a5 5 0 0 1 -8.5 2.5" stroke-width="1.8"/>']
 };
 function plateIcon(key, size) {
   const [color, body] = PLATE_ICONS[key] || ['#f59e0b', '<circle cx="12" cy="12" r="7" stroke-width="1.8"/>'];

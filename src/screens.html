@@ -240,6 +240,25 @@
   </div>
 </div>
 
+<!-- ===== KAART BEKIJKEN tijdens het duel: de kaart vouwt open, daarna spelen of terugleggen ===== -->
+<div id="kaart-overlay" class="overlay kaart-overlay" aria-hidden="true">
+  <div class="kaart-titel" id="kaart-titel"></div>
+  <div class="kaart-podium">
+    <button type="button" class="kaart-pijl links" id="kaart-vorige" aria-label="Vorige kaart">‹</button>
+    <div class="kaart-draai" id="kaart-draai">
+      <div class="kaart-voorkant" id="kaart-groot"></div>
+      <div class="kaart-achterkant" aria-hidden="true"><div class="tk-rug"><i></i></div></div>
+    </div>
+    <button type="button" class="kaart-pijl rechts" id="kaart-volgende" aria-label="Volgende kaart">›</button>
+  </div>
+  <div class="kaart-hand" id="kaart-hand"></div>
+  <div class="kaart-reden" id="kaart-reden"></div>
+  <div class="kaart-knoppen">
+    <button type="button" class="btn" id="btn-kaart-terug">Terug</button>
+    <button type="button" class="btn primary" id="btn-kaart-speel">Speel kaart</button>
+  </div>
+</div>
+
 <!-- ===== UNIT-DETAIL (collectie) ===== -->
 <div id="detail-overlay" class="overlay">
   <div class="detail-panel">
