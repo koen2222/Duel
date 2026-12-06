@@ -25,7 +25,7 @@ en houdt dunne doorgeefluiken met de oude namen, zoals
 | `06-taal.js` | taal: `t()`, `tr()`, `tf()`, de `I18N`-tabel, namen van figuren en kaarten; animatievoorkeuren |
 | `07-audio.js` | alle geluid, in code gemaakt: `Audio_`, `SFX`, `sfx()` |
 | `08-online.js` | figuurplaatjes in HTML (`unitVisual`), de globale `state`, en de sectie ONLINE: spiegelen, zetten afspelen, gedeelde toevalsbron (zie `docs/ONLINE.md`) |
-| `09-staat.js` | `initialState()`, schaakklok, statussen en KO, variabelen voor het team kiezen |
+| `09-staat.js` | `initialState()`, schaakklok, statussen (`applyCondition`), variabelen voor het team kiezen; `koUnit`/`markWait` geven door aan `src/regels/acties.js` |
 | `10-schermen.js` | schermen en het verloop van een potje: menu, team kiezen, arena, AI-teams, `startGame()`, intro, `endMatch()` |
 | `11-collectie-winkel.js` | collectie, figuurdetail en upgraden, winkel, boosterkist, instellingenscherm |
 | `12-uitleg.js` | het uitlegscherm (`HELP_NL`, `HELP_EN`) |
@@ -35,7 +35,7 @@ en houdt dunne doorgeefluiken met de oude namen, zoals
 | `15a-kaartviewer.js` | kaart bekijken: de grote speelkaart (`kaartHTML`), de kaart vouwt open, hand doorbladeren, "Speel kaart" (`openKaartViewer`, `kaartGetikt`) |
 | `16-kaartanimatie.js` | een kaart spelen (`usePlate`), inslagen en kraters op het bord |
 | `17-inzet-invoer.js` | inzetpoort en effecten, `renderAll()`, tikken op het bord en op figuren, lopen (`moveUnit`) |
-| `18-zetten-beurt.js` | figuurinfo, inzetten (`doDeploy`), omsingelen (`checkSurround`), `endTurn()`; de zetregels (`effMP`, `deployTargets`, `legalMoves`, `standplaatsVoor`, `hasAnyAction`, …) geven door aan `src/regels/zetten.js` |
+| `18-zetten-beurt.js` | figuurinfo; `voerUit(actie)`: inzetten en lopen via `src/regels/acties.js`, met `speelAf` die de gebeurtenissen met animaties afspeelt (speler, computer en online gebruiken dit allemaal); `endTurn()` (ook via de regels); `afterAction`/`checkSurround` nog voor gevechten en kaarten; de zetregels (`effMP`, `legalMoves`, …) geven door aan `src/regels/zetten.js` |
 | `19-gevecht.js` | de schijven tekenen, `spin()`, `runCombat()`, level up; `applyStatus()`, `resolve()` en `levelSlotBoost()` geven door aan `src/regels/schijf.js` |
 | `20-evolutie-knoppen.js` | evolueren tijdens een potje, `toast()`, knoppen koppelen, pauzemenu |
 | `21-ai.js` | de computertegenstander: niveaus (`AI_LEVELS`), inschatting van gevechten, `aiTurn()` |

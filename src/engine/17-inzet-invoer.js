@@ -320,10 +320,10 @@ function onNodeTap(nodeKey) {
   if (state.pendingPlate && state.pendingPlate.stage === 2) { usePlate(state.turn, state.pendingPlate.idx, state.pendingPlate.uid, nodeKey); return; }
   if (state.pendingPlate) return;
   if (state.pendingDeploy) {
-    state.locked = true; const uid = state.pendingDeploy; const u = state.units[uid];
+    state.locked = true; const uid = state.pendingDeploy;
     meldZet({ t: 'inzet', uid, punt: nodeKey });
     state.pendingDeploy = null; state.legalTargets = new Set();
-    doDeploy(u, nodeKey).then(() => { state.actionsLeft--; state.locked = false; afterAction(); });
+    voerUit({ t: 'inzet', uid, punt: nodeKey });
     return;
   }
   if (state.selected) {
@@ -343,29 +343,10 @@ function onNodeTap(nodeKey) {
       return;
     }
 
-    // Een stap naar een leeg punt. Wat kost hij, en wat blijft er over?
-    const budget = effMP(u);
-    const pad = bfs(u.node, nodeKey, canPhase(u));
-    const stappen = pad ? pad.length - 1 : budget;
+    // Een stap naar een leeg punt: de regels bepalen of je daarna nog mag aanvallen
+    // (state.naZet, zie voerUit en src/regels/acties.js).
     state.legalTargets = new Set();
-    moveUnit(u, nodeKey).then(() => {
-      const goal = NODES[nodeKey]; if (goal.type==='goal' && goal.owner !== u.owner) { endMatch(u.owner, 'goal'); return; }
-      const over = budget - stappen;
-      const doelen = over > 0 ? aanvalsDoelen(u, over) : new Set();
-      if (doelen.size) {
-        // Nog niet klaar: met de rest van je MP mag je nog aanvallen
-        state.naZet = { uid: u.uid, mp: over };
-        state.legalTargets = doelen; state.locked = false;
-        if (!Online.afspelen) {
-          sfx('select');
-          toast(doelen.size === 1
-            ? tr(`Nog ${over} MP: val de vijand met het rode vizier aan — of tik op je figuur om te stoppen`, `${over} MP left: attack the foe with the red sight — or tap your figure to stop`)
-            : tr(`Nog ${over} MP: kies een vijand met een rood vizier — of tik op je figuur om te stoppen`, `${over} MP left: pick a foe with a red sight — or tap your figure to stop`));
-        }
-        renderAll(); return;
-      }
-      state.selected = null; state.legalTargets = new Set(); state.actionsLeft--; state.locked = false; afterAction();
-    });
+    voerUit({ t: 'zet', uid: u.uid, punt: nodeKey });
   }
 }
 

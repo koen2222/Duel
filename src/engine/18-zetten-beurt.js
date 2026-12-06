@@ -60,52 +60,99 @@ function effMP(u) { return Regels.effMP(state, UNIT_DEFS, u); }
 
 function deployTargets(u) { return Regels.deployTargets(state, UNIT_DEFS, u); }
 
-function doDeploy(u, target) {
-  let entry = null, best = Infinity;
-  for (const [k, n] of Object.entries(NODES)) {
-    if (n.type !== 'entry' || n.owner !== u.owner || unitAt(k)) continue;
-    if (k === target) { entry = k; best = 0; break; }
-    const p = bfs(k, target); if (p && p.length - 1 < best) { best = p.length - 1; entry = k; }
+// ===== Zetten uitvoeren (#9): de regels beslissen, het scherm speelt af =====
+// Eén pad voor speler, AI en online: src/regels/acties.js bepaalt wat een zet
+// tot gevolg heeft (een lijst gebeurtenissen). Hier spelen we die één voor één
+// af, met dezelfde animaties als vroeger, en passen we ze toe op de staat.
+function voerUit(actie) {
+  let events;
+  try { events = Regels.beslis(state, UNIT_DEFS, actie); }
+  catch (e) {
+    console.error(e);
+    state.locked = false; renderAll();
+    if (state.mode === 'solo' && state.turn === 'p2') setTimeout(endTurn, 300);
+    return Promise.resolve();
   }
-  u.node = entry;
-  state.bench[u.owner] = state.bench[u.owner].filter(x => x !== u.uid);
-  sfx('deploy');
-  // De poort scheurt open op het startpunt en het figuur klimt eruit
-  addPortal(entry, u.owner);
-  const verder = () => {
-    if (target === entry || !entry) { onDeployComplete(u); renderAll(); return Promise.resolve(); }
-    return moveUnit(u, target).then(() => onDeployComplete(u));
-  };
-  return riseUnit(u).then(verder);
+  return speelAf(events).then(() => {
+    if (state.over) return;
+    const naZet = events.find(ev => ev.e === 'naZet');
+    if (naZet) {
+      // Nog niet klaar: met de rest van je MP mag je nog aanvallen (zie AANVALLEN NA EEN STAP)
+      const doelen = aanvalsDoelen(state.units[naZet.uid], naZet.mp);
+      state.legalTargets = doelen; state.locked = false;
+      if (!Online.afspelen) {
+        sfx('select');
+        toast(doelen.size === 1
+          ? tr(`Nog ${naZet.mp} MP: val de vijand met het rode vizier aan — of tik op je figuur om te stoppen`, `${naZet.mp} MP left: attack the foe with the red sight — or tap your figure to stop`)
+          : tr(`Nog ${naZet.mp} MP: kies een vijand met een rood vizier — of tik op je figuur om te stoppen`, `${naZet.mp} MP left: pick a foe with a red sight — or tap your figure to stop`));
+      }
+      renderAll();
+      return;
+    }
+    if (actie.t === 'zet' || actie.t === 'klaar') { state.selected = null; state.legalTargets = new Set(); }
+    state.locked = false;
+    maybeAutoEndTurn();
+    renderAll();
+    if (state.mode === 'solo' && state.turn === 'p2' && state.actionsLeft <= 0) setTimeout(endTurn, 600);
+  });
 }
 
-// Inzet-abilities (triggeren zodra de unit op het veld staat)
-function onDeployComplete(u) {
-  const ab = abilityOf(u);
-  if (ab === 'blessing' && u.node) {
-    // Zegenende Aura: wis status van aangrenzende bondgenoten. Je zag alleen een
-    // regeltje tekst; nu golft er een ring van de bron naar elke bondgenoot die
-    // er iets aan heeft, zodat je ZIET wie er geraakt wordt.
-    queueFX(NODES[u.node].x, NODES[u.node].y, 'aura:blessing');
-    for (const n of ADJ[u.node]) {
-      const o = unitAt(n);
-      if (o && o.owner === u.owner) {
-        const had = o.status.some(s => s !== 'wait' && s !== 'bulwark');
-        o.status = o.status.filter(s => s === 'wait' || s === 'bulwark');
-        if (had) queueFX(NODES[n].x, NODES[n].y, 'aura:blessing');
+function speelAf(events) {
+  let keten = Promise.resolve();
+  for (const ev of events) keten = keten.then(() => speelEvent(ev));
+  return keten;
+}
+
+function speelEvent(ev) {
+  const u = ev.uid ? state.units[ev.uid] : null;
+  const pas = () => Regels.pasToe(state, UNIT_DEFS, ev);
+  switch (ev.e) {
+    case 'inzet':
+      pas();
+      sfx('deploy');
+      // De poort scheurt open op het startpunt en het figuur klimt eruit
+      addPortal(ev.entry, u.owner);
+      return riseUnit(u);
+    case 'loop':
+      return moveUnit(u, ev.naar).then(pas);
+    case 'aura':
+      if (ev.soort === 'blessing') {
+        // Zegenende Aura: er golft een ring van de bron naar elke bondgenoot die er
+        // iets aan heeft, zodat je ZIET wie er geraakt wordt.
+        queueFX(NODES[u.node].x, NODES[u.node].y, 'aura:blessing');
+        for (const id of ev.geraakt) { const o = state.units[id]; queueFX(NODES[o.node].x, NODES[o.node].y, 'aura:blessing'); }
+        toast(`${unitName(u.defKey)}: ${abilityName('blessing')}`);
+      } else if (ev.soort === 'raise') {
+        // Zielenoproep: Wacht van je eigen zijlijn is weg (sneller herinzetten)
+        const n = ev.geraakt.length;
+        if (u.node) queueFX(NODES[u.node].x, NODES[u.node].y, 'aura:raise');
+        toast(`${unitName(u.defKey)}: ${abilityName('raise')}${n ? tr(` — ${n} figuur${n === 1 ? '' : 'en'} weer inzetbaar`, ` — ${n} figure${n === 1 ? '' : 's'} ready again`) : ''}`);
       }
-    }
-    toast(`${unitName(u.defKey)}: ${abilityName('blessing')}`);
-  } else if (ab === 'raise') {
-    // Zielenoproep: wis Wacht-status van je eigen bank (sneller herinzetten)
-    let geraakt = 0;
-    for (const uid of state.bench[u.owner]) {
-      const o = state.units[uid];
-      if (o.status.includes('wait')) geraakt++;
-      o.status = o.status.filter(s => s !== 'wait');
-    }
-    if (u.node) queueFX(NODES[u.node].x, NODES[u.node].y, 'aura:raise');
-    toast(`${unitName(u.defKey)}: ${abilityName('raise')}${geraakt ? tr(` — ${geraakt} figuur${geraakt === 1 ? '' : 'en'} weer inzetbaar`, ` — ${geraakt} figure${geraakt === 1 ? '' : 's'} ready again`) : ''}`);
+      return;
+    case 'ko':
+      toonKO(ev);
+      return;
+    case 'einde':
+      endMatch(ev.winnaar, ev.soort);
+      return;
+    default:
+      pas();   // status, actieGedaan, naZet, naZetKlaar, beurtWissel
+  }
+}
+
+// Een KO laten zien (omsingeld of gif) en toepassen.
+function toonKO(ev) {
+  const u = state.units[ev.uid], vanaf = ev.vanaf;
+  if (ev.reden === 'gif') {
+    toast(tr(`${unitName(u.defKey)} bezwijkt aan gif`, `${unitName(u.defKey)} succumbs to poison`));
+    Regels.pasToe(state, UNIT_DEFS, ev);
+    zielNaarHC(u, vanaf);
+    queueFX(NODES[vanaf].x, NODES[vanaf].y, 'burst');
+  } else {
+    queueFX(NODES[vanaf].x, NODES[vanaf].y, 'omsingeld');
+    Regels.pasToe(state, UNIT_DEFS, ev);
+    zielNaarHC(u, vanaf);
+    toast(tr(`${unitName(u.defKey)} omsingeld — KO!`, `${unitName(u.defKey)} surrounded — KO!`));
   }
 }
 
@@ -134,10 +181,10 @@ function doelenVan(u) {
 // Geen aanval na de stap: de zet is af.
 function naZetKlaar() {
   if (!state.naZet || state.locked || state.over || !magHandelen()) return;
-  meldZet({ t: 'klaar', uid: state.naZet.uid });
-  state.naZet = null; state.selected = null; state.legalTargets = new Set();
-  state.actionsLeft--;
-  afterAction();
+  const uid = state.naZet.uid;
+  meldZet({ t: 'klaar', uid });
+  state.locked = true; state.selected = null; state.legalTargets = new Set();
+  voerUit({ t: 'klaar', uid });
 }
 
 function unitAt(k) { return Regels.unitAt(state, k); }
@@ -156,15 +203,12 @@ function checkSurround() {
   // (Ingesloten raken door je eigen figuren mag dus wel — dan kun je alleen
   // niet meer bewegen, en dat is een tactisch probleem, geen KO.)
   for (const u of Object.values(state.units)) {
-    if (!Regels.isOmsingeld(state, u)) continue;
-    const vanaf = u.node;
-    queueFX(NODES[vanaf].x, NODES[vanaf].y, 'omsingeld');
-    koUnit(u);
-    zielNaarHC(u, vanaf);
-    toast(tr(`${unitName(u.defKey)} omsingeld — KO!`, `${unitName(u.defKey)} surrounded — KO!`));
+    if (Regels.isOmsingeld(state, u)) toonKO({ e: 'ko', uid: u.uid, vanaf: u.node, reden: 'omsingeld' });
   }
 }
 
+// Na een gevecht of kaart (die lopen nog via de oude weg; #9 stap 4). Inzetten
+// en lopen gaan via voerUit(), waar src/regels/acties.js hetzelfde doet.
 function afterAction() {
   state.firstMoveDone = true;
   checkSurround();
@@ -193,49 +237,21 @@ function endTurn() {
     if (state.turn !== 'p1') return;   // de beurt van de tegenstander eindigt alleen via diens bericht
     onlineZend({ t: 'einde' });
   }
-  // Sleep geneest via een aangrenzende bondgenoot; frozen geneest sinds sessie 22 ná een gevecht (Duel-regel)
-  for (const u of Object.values(state.units)) { if (!u.node) continue; if (u.status.includes('sleep')) { const hasAdj = [...ADJ[u.node]].some(n => { const o = unitAt(n); return o && o.owner === u.owner; }); if (hasAdj) u.status = u.status.filter(s => s!=='sleep'); } }
-  // Wacht gaat eraf ná de beurt die het figuur moest overslaan (niet meteen bij toekennen).
-  const ending = state.turn;
-  const turnN = state.turnN || 0;
-  for (const u of Object.values(state.units)) {
-    if (u.owner === ending && u.status.includes('wait') && (u.waitTurn ?? -1) < turnN) {
-      u.status = u.status.filter(s => s !== 'wait');
-    }
-  }
-  state.turn = ending==='p1'?'p2':'p1';
-  state.turnN = turnN + 1;
-  state.actionsLeft = 1; state.selected = null; state.pendingDeploy = null; state.legalTargets = new Set(); state.naZet = null;
-  state.plateUsed = false; state.pendingPlate = null; state.mpBonus = {}; state.warcry = { p1:false, p2:false };
-  for (const u of Object.values(state.units)) u.fx = {};   // plate-effecten gelden 'deze beurt'
-  // Shed Skin: wis special conditions aan het begin van jouw beurt
-  for (const u of Object.values(state.units)) {
-    if (u.owner === state.turn && abilityOf(u) === 'shed') {
-      u.status = u.status.filter(s => s === 'wait' || s === 'bulwark');
-    }
-  }
-  // P.C. → zijlijn aan het begin van je beurt (Duel 1:1) — EERST, zodat
-  // wie dit beurt door gif KO gaat niet meteen weer op de zijlijn staat.
-  while (state.hc[state.turn].length) {
-    const uid = state.hc[state.turn].shift();
-    state.bench[state.turn].push(uid);
-  }
-  // Duel: vergiftigd/zwaar vergiftigd op het veld is KO aan het begin van jouw beurt
-  for (const u of Object.values(state.units)) {
-    if (u.owner !== state.turn || !u.node) continue;
-    if (u.status.includes('poison') || u.status.includes('badlypoison')) {
-      const vanaf = u.node;
-      toast(tr(`${unitName(u.defKey)} bezwijkt aan gif`, `${unitName(u.defKey)} succumbs to poison`));
-      koUnit(u);
-      zielNaarHC(u, vanaf);
-      queueFX(NODES[vanaf].x, NODES[vanaf].y, 'burst');
-    }
+  // Wat er bij de beurtwissel gebeurt (Slaap, Wacht, P.C. → zijlijn, gif-KO's,
+  // lockout) bepalen de regels (src/regels/acties.js).
+  const events = Regels.beslis(state, UNIT_DEFS, { t: 'einde' });
+  state.selected = null; state.pendingDeploy = null; state.legalTargets = new Set();
+  let einde = null;
+  for (const ev of events) {
+    if (ev.e === 'einde') einde = ev;
+    else if (ev.e === 'ko') toonKO(ev);
+    else Regels.pasToe(state, UNIT_DEFS, ev);
   }
   sfx('turn');
   renderAll();
   beweegKlasse(document.getElementById('turn-banner'), 'wissel', 700);
   showTurnSplash();
-  if (!hasAnyAction(state.turn)) { endMatch(state.turn==='p1'?'p2':'p1', 'lockout'); return; }
+  if (einde) { endMatch(einde.winnaar, einde.soort); return; }
   // Waarschuwing zodra je aanvoer is afgesneden: dan kun je niets meer inzetten
   // en moet je elke beurt met wat er staat blijven schuiven. In Duel is dit een
   // erkende situatie (er bestaan kaarten die er speciaal tegen zijn).

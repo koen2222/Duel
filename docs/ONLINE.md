@@ -38,6 +38,8 @@ Status: voorstel (2026-10-10), ter bespreking met Koen en Claude. Randvoorwaarde
 **C (Cloudflare Durable Objects; PartyKit is hetzelfde met minder boilerplate).** Een beurtgebaseerd spel met toeval heeft een scheidsrechter nodig; de hoeveelheid verkeer is klein, dus dit blijft gratis. Optioneel als eerste stap **A** voor vrienden-potjes, met dezelfde berichten, zodat de stap naar C alleen een transportwissel is.
 
 ## Voorwerk in de engine
+Stand (#9): punt 1 en 4 zijn deels klaar. `src/regels/acties.js` heeft `beslis`/`pasToe`/`applyAction` voor inzetten, lopen en einde beurt, en speler, computer en online gebruiken dat al. Gevechten (punt 3) en kaarten volgen.
+
 1. Pure regelmodule: `createMatch(decks, seed)`, `legalActions(state, player)`, `applyAction(state, action, rng) → {state, events}`. Geen DOM, geen `Set` in de staat (arrays), geen timers.
 2. UI speelt `events` af (bewegen, schijf naar vak X draaien, KO-animatie) i.p.v. zelf te rekenen.
 3. `spin()` krijgt het vak-index als **input** en animeert alleen naar dat vak.

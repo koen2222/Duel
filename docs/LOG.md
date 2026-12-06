@@ -2,6 +2,22 @@
 
 Nieuwste bovenaan. Formaat: datum — wie — wat.
 
+## 2026-12-06 — Claude — regels los van het scherm, stap 3 (#9)
+- Stap 2 (PR #32) samengevoegd en live gecontroleerd. De omsingel-hint werkt nu ook op de live site.
+- Stap 3: `src/regels/acties.js`, met `beslis(staat, defs, actie)`, `pasToe` en `applyAction` voor inzetten, lopen en einde beurt.
+  - `beslis` geeft een lijst gebeurtenissen: `inzet`, `loop`, `aura`, `status`, `actieGedaan`, `ko`, `beurtWissel`, `einde`.
+  - De engine voert zetten nu voor speler, computer en online via `voerUit()` uit: de regels beslissen, het scherm speelt de gebeurtenissen af met de bekende animaties.
+  - `doDeploy` en `onDeployComplete` zijn weg, en de computer heeft geen eigen kopie meer van inzetten en lopen.
+  - `endTurn`, `koUnit`, `markWait` en de toestand van `endMatch` gaan via dezelfde regels.
+  - Gevechten en kaarten lopen nog via de oude weg (stap 4).
+  - Aanvallen na een stap (#33, kwam tegelijk binnen) zit nu ook in de regels. Een stap met MP over en een vijand binnen bereik geeft `naZet`; de nieuwe actie `{ t: 'klaar' }` maakt de zet af. De computer gebruikt `meteenKlaar`, zoals hij al deed.
+- Nieuw: `test/opnemen.mjs` neemt potjes op uit de echte engine. `test/regels/acties.test.mjs` speelt 3 opgenomen potjes na. Daarnaast 13 tests voor zeldzame gevallen (omsingelen, Bergvast, Afschudden, gif na P.C., lockout, aanvallen na een stap).
+- Gecontroleerd dat het spel niet verandert:
+  - 10 hotseat-potjes en 5 solo-potjes tegen de computer, met hetzelfde zaad gespeeld in main (met #33) en in deze build, gaven byte voor byte dezelfde opname. Dat zijn alle zetten, gevechten, evoluties en aanvallen na een stap.
+  - De pure regels spelen 512 opgenomen zetten exact na.
+  - Rooktest en online-test zijn geslaagd.
+- Gevonden tijdens het opnemen: de keuze van de opnemer om wel of niet te evolueren was niet vast. Dat is opgelost: hetzelfde zaad geeft nu altijd hetzelfde potje.
+
 ## 2026-12-06 — Claude — hotseat, kaarten openvouwen, aanvallen na een stap
 Op verzoek van Koen, na een potje hotseat met een vriend.
 - **Tegenstander bekijken**: een figuur van de tegenstander aan de zijlijn aantikken opent nu de figuurinfo (gaf alleen "Dit is niet jouw figuur"). In hotseat opent de kaartstapel van de tegenstander (linksboven) zijn kaarten om te bekijken; solo en online blijven die dicht.
@@ -13,6 +29,7 @@ Op verzoek van Koen, na een potje hotseat met een vriend.
 - Uitleg (NL en EN) en `docs/REGELS.md` bijgewerkt.
 - Getest: `npm test`, build, rooktest, online-test (borden steeds gelijk, ook na "klaar" en "aanval na stap"), en met echte tikken in hotseat: stap → rood vizier → aanval, kaart openvouwen/bladeren/spelen, stapel tegenstander, zijlijn tegenstander.
 - Open vraag voor Koen: mag je ook meteen aanvallen na het **inzetten** (als je na het inzetten nog MP over hebt)? Nu niet; inzetten loopt alleen door naar lege punten.
+
 ## 2026-12-06 — Claude — regels los van het scherm, stap 2 (#9)
 - Stap 1 (PR #31) samengevoegd en live gecontroleerd: geen fouten, rooktest op de live site geslaagd.
 - Stap 2: `src/regels/zetten.js` met de zetregels als pure functies, met de staat en de figuurdata als parameter:
