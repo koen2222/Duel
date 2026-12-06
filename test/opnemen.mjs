@@ -1,7 +1,8 @@
 // Neemt hotseat-potjes op uit de echte engine (#9): de staat na elke zet, en de
-// zetten zelf (staten[i] → acties[i] → staten[i + 1]). test/regels/acties.test.mjs speelt die zetten na met
-// src/regels/ en eist dat de staat erna exact gelijk is. Zo blijven de losse
-// regels gelijk aan het spel.
+// zetten zelf (staten[i] → acties[i] → staten[i + 1]). test/regels/acties.test.mjs speelt het
+// hele potje na met src/regels/ (met hetzelfde toeval: regelZaad) en eist dat de
+// staat na elke zet exact gelijk is. Zo blijven de losse regels gelijk aan het spel.
+// Bij een aanval staat er ook bij of de winnaar wilde evolueren (evo: [true/false]).
 //
 // Gebruik: npm run build (in de root), dan in test/:
 //   node opnemen.mjs [aantal potjes] [map met build]
@@ -118,10 +119,11 @@ for (let n = 0; n < AANTAL; n++) {
   const kies = () => { k = (k + 0x6D2B79F5) >>> 0; let t = k; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   // Solo: rustig is pas als de computer klaar is en p1 weer aan de beurt is.
   const rustig = () => page.evaluate((modus) => { const s = window.__rondelQA.state; return s.over || (!s.locked && !s.animating && !document.querySelector('#combat-overlay.active, #evo-overlay.active, #vs-overlay.active') && (modus !== 'solo' || s.turn === 'p1')); }, MODUS);
+  let evoKeuzes = [];   // evolutiekeuzes tijdens de laatste zet
   async function wachtTotRust() {
     for (let i = 0; i < 400; i++) {
       if (await page.$eval('#btn-combat-continue', (e) => e.offsetParent !== null && getComputedStyle(e).display !== 'none').catch(() => false)) await page.click('#btn-combat-continue').catch(() => {});
-      if (await page.$('#evo-overlay.active')) await page.click(kies() < 0.5 ? '#btn-evo-ja' : '#btn-evo-nee').catch(() => {});
+      if (await page.$('#evo-overlay.active')) { const ja = kies() < 0.5; await page.click(ja ? '#btn-evo-ja' : '#btn-evo-nee').then(() => evoKeuzes.push(ja), () => {}); }
       if (await rustig()) return true;
       await page.waitForTimeout(50);
     }
@@ -136,8 +138,10 @@ for (let n = 0; n < AANTAL; n++) {
   while (!fouten.length && !staten.at(-1).over && acties.length < MAX_ZETTEN && Date.now() - start < 240000) {
     const voor = await page.evaluate(regelstaatInPagina);
     if (JSON.stringify(voor) !== JSON.stringify(staten.at(-1))) { fouten.push('staat veranderde tussen twee zetten door'); break; }
+    evoKeuzes = [];
     const actie = await page.evaluate(doeZetInPagina, 0.6);
     if (!(await wachtTotRust())) { fouten.push('bord kwam niet tot rust na ' + JSON.stringify(actie)); break; }
+    if (evoKeuzes.length) actie.evo = evoKeuzes;
     acties.push(actie);
     staten.push(await page.evaluate(regelstaatInPagina));
   }

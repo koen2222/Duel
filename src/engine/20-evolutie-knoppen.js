@@ -4,49 +4,32 @@
 // MAG hij evolueren. Hij krijgt dan de schijf van z'n evolutie PLUS de bonus
 // (+10 wit/goud, +1 ster paars) — daarom loont het om klein te beginnen.
 // ==========================================
-function kanEvolueren(u) {
-  return !!(u && u.evoKey && UNIT_DEFS[u.evoKey]);
+// Of het mag en wat er dan gebeurt: src/regels/gevecht.js en acties.js (de
+// events 'evoVraag' en 'evolutie'). Hier alleen wie er kiest en het scherm.
+function kanEvolueren(u) { return Regels.kanEvolueren(UNIT_DEFS, u); }
+
+// Het level van de evolutie. Voor jouw figuren geldt het level dat je van die
+// evolutie in je collectie hebt; de AI heeft geen collectie, dus die houdt het
+// level van z'n eigen deck aan; online geldt de collectie van de tegenstander.
+function evoLevel(u) {
+  const naar = u.evoKey;
+  if (isOnline() && u.owner === 'p2') return (Online.tegen.levels && Online.tegen.levels[naar]) || 1;
+  if (state.mode === 'solo' && u.owner === 'p2') return u.level || 1;
+  return (profile && profile.owned && profile.owned[naar]) || 1;
 }
 
-function doeEvolutie(u) {
-  const naar = u.evoKey; if (!UNIT_DEFS[naar]) return;
-  const van = unitName(u.defKey);
-  // De schijf van de evolutie plus de bonus. Voor jouw figuren geldt het level
-  // dat je van die evolutie in je collectie hebt; de AI heeft geen collectie,
-  // dus die houdt het level van z'n eigen deck aan.
-  const uitCollectie = !(state.mode === 'solo' && u.owner === 'p2');
-  const lvl = isOnline() && u.owner === 'p2' ? ((Online.tegen.levels && Online.tegen.levels[naar]) || 1)
-    : uitCollectie ? ((profile && profile.owned && profile.owned[naar]) || 1) : (u.level || 1);
-  const tmp = { slots: JSON.parse(JSON.stringify(UNIT_DEFS[naar].slots)) };
-  for (let i = 1; i < lvl; i++) levelSlotBoost(tmp);
-  u.defKey = naar;
-  u.level = lvl;
-  // NIET opnieuw arrangeSlots(): de schijven in UNIT_DEFS zijn bij het laden al
-  // in hun vaste volgorde gezet, en evolutieBonus laat die volgorde intact.
-  u.slots = evolutieBonus(tmp.slots);
-  // Een keten van drie: hangt de volgende stap er ook onder, dan kan hij in
-  // hetzelfde potje nóg een keer evolueren (na een volgend gewonnen gevecht).
-  u.evoKey = (u.evoMap && u.evoMap[naar]) || null;
-  u.evolved = !u.evoKey;
-  u.undyingUsed = false;
-  sfx('evolve');
-  if (u.node && NODES[u.node]) queueFX(NODES[u.node].x, NODES[u.node].y, 'evolutie:' + u.owner);
-  toast(tr(`${van} evolueert tot ${unitName(naar)}!`, `${van} evolves into ${unitName(naar)}!`));
-}
-
-// Het keuzemoment. De speler krijgt een scherm, de AI beslist zelf.
-function vraagEvolutie(u) {
+// Het keuzemoment: evolueren of niet (true/false). De speler krijgt een scherm,
+// de AI beslist zelf, online kiest de tegenstander zelf.
+function kiesEvolutie(u) {
   return new Promise(res => {
-    if (!kanEvolueren(u)) { res(false); return; }
     // De AI evolueert altijd: een grotere schijf mét bonus is nooit slechter
     // dan dezelfde schijf zonder.
-    if (state.mode === 'solo' && u.owner === 'p2') { doeEvolutie(u); res(true); return; }
+    if (state.mode === 'solo' && u.owner === 'p2') { res(true); return; }
     // Online kiest de tegenstander zelf; zijn antwoord komt als bericht binnen.
     if (isOnline() && u.owner === 'p2') {
-      const klaarTegen = (ja) => { if (ja) doeEvolutie(u); res(ja); };
-      if (Online.evoAntwoorden.length) { klaarTegen(Online.evoAntwoorden.shift()); return; }
+      if (Online.evoAntwoorden.length) { res(Online.evoAntwoorden.shift()); return; }
       toast(tr('De tegenstander kiest of hij evolueert…', 'The opponent is choosing whether to evolve…'));
-      Online.evoWachter = klaarTegen;
+      Online.evoWachter = res;
       return;
     }
     const ov = document.getElementById('evo-overlay');
@@ -62,7 +45,6 @@ function vraagEvolutie(u) {
       ja.onclick = null; nee.onclick = null;
       if (isOnline()) onlineZend({ t: 'evo', ja: evolueren });
       ov.classList.remove('active');
-      if (evolueren) doeEvolutie(u);
       res(evolueren);
     };
     ja.onclick = () => klaar(true);

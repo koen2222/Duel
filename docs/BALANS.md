@@ -3,7 +3,7 @@
 > Stand 2026-10-10, door Claude. **Alleen analyse**: de dex en de kaarten zijn niet gewijzigd. Koen beslist wat er verandert (zie "Vragen aan Koen").
 
 ## Hoe gemeten
-`node tools/balans.mjs` rekent voor elke figuur uit hoe een gevecht afloopt tegen elk van de 151 figuren. Het script leest de echte regels (`resolve()`, `buildSlotsFromDex()`, `applyPlateFx()` …) uit de engine (`src/engine/`), dus het rekent altijd met de huidige spelregels. `spin()` kiest elk van de 96 vakken even vaak; het script rekent met precies die kansen (exact, geen simulatie).
+`node tools/balans.mjs` rekent voor elke figuur uit hoe een gevecht afloopt tegen elk van de 151 figuren. Het script gebruikt de echte regels uit `src/regels/` (`resolve()`, `laadDex()`, `applyPlateFx()` …), dus het rekent altijd met de huidige spelregels. `spin()` kiest elk van de 96 vakken even vaak; het script rekent met precies die kansen (exact, geen simulatie).
 
 - **Netto** = kans dat de tegenstander van het veld gaat (verslagen of naar de zijlijn) min de kans dat je zelf van het veld gaat, gemiddeld over alle tegenstanders. 0 = gemiddeld, +20 = duidelijk sterk.
 - **Niet meegenomen:** abilities (bijv. `sturdy`, `undying`), statussen, levels en evolutiebonus, posities op het bord en MP-voordeel. Dit meet dus alleen de schijf. Echte AI-tegen-AI-potjes als meetlat kunnen pas goed als de regels los van het scherm draaien (#9).
@@ -19,7 +19,7 @@
    - **#15 Wespenix (C, eindvorm)**: 54% Miss, netto −19,7. Ook #59 Leeuwvlam (R) heeft 54% Miss.
    - Waarschijnlijk bedoeld, en dus geen probleem: #129 Kabbelvis (−37, evolueert tot de sterke #130 Zeeslang) en de cocons #11 Cocoonix en #14 Stekelpop (MP 0, Stekelpop kan nooit iemand verslaan).
 4. **Kaarten:**
-   - **Tweede Kans en Verblinding doen gemiddeld niets.** In `runCombat()` wordt altijd opnieuw gedraaid, ook als de eerste uitkomst al goed was. Opnieuw draaien geeft dezelfde kansen, dus de kaart levert niets op. Voorstel: alleen opnieuw draaien als je anders verliest (Tweede Kans) of als de tegenstander anders wint (Verblinding).
+   - **Tweede Kans en Verblinding doen gemiddeld niets.** In het gevecht (nu `gevechtUitkomst()` in `src/regels/gevecht.js`) wordt altijd opnieuw gedraaid, ook als de eerste uitkomst al goed was. Opnieuw draaien geeft dezelfde kansen, dus de kaart levert niets op. Voorstel: alleen opnieuw draaien als je anders verliest (Tweede Kans) of als de tegenstander anders wint (Verblinding).
    - **Vervloeking (+2 ★) levert bijna niets op** (+0,3). Paars wint al van wit, en paars tegen paars komt weinig voor.
    - **Schildwacht (kosten 1) is bijna even sterk als Laatste Adem (kosten 2)**: +19,5 tegen +21,9. Een klap van 10 t/m 100 is bijna elke klap.
    - Krachtstoot, Voorrang en Scherpschutter zitten rond +11 tot +15 per kostenpunt. Die zijn onderling in balans.
@@ -33,7 +33,7 @@
 
 ## Cijfers
 
-Gegenereerd met `node tools/balans.mjs` uit `src/dex.json` en `src/engine/` (151 figuren).
+Gegenereerd met `node tools/balans.mjs` uit `src/dex.json` en `src/regels/` (151 figuren).
 
 ### Gemiddelde netto per zeldzaamheid en MP
 

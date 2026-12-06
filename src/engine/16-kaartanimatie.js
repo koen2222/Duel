@@ -129,18 +129,8 @@ function usePlate(player, idx, targetUid, targetNode) {
   }
 }
 
-// Plate-effecten die pas in het GEVECHT gelden. Ze worden hier toegepast op de
-// gedraaide vakjes; 'focus' en 'xdefend' grijpen later in op de uitkomst.
-function applyPlateFx(u, slot) {
-  const fx = u.fx || {};
-  let s = { ...slot };
-  if (fx.xaccuracy && s.k === 'red') s = { ...s, __shift: true };   // afgehandeld bij het draaien
-  if (fx.xspeed && s.k === 'white') s = { ...s, k: 'gold', name: (s.name || 'Aanval') + ' +' };
-  if (fx.xattack && (s.k === 'white' || s.k === 'gold')) s = { ...s, v: (s.v || 0) + 30 };
-  if (fx.xspatk && s.k === 'purple') s = { ...s, stars: (s.stars || 1) + 2 };
-  return s;
-}
-function clearPlateFx(u) { if (u) u.fx = {}; }
+// Kaart-effecten die pas in het GEVECHT gelden (Krachtstoot, Scherpschutter,
+// Schildwacht, …) past src/regels/gevecht.js toe; na het gevecht zijn ze op.
 
 // De inslag zelf, getekend in de bord-SVG op het punt waar de klap valt.
 function spawnImpact(svg, x, y, soort) {

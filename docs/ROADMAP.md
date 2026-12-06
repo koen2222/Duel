@@ -7,7 +7,7 @@ Bijgewerkt: 2026-10-10. Issues op GitHub hebben labels `bron`, `bug`, `online`, 
 - [ ] Koen: kijk of de Grok app builder (pokemonduel2.grok.me) een project-export heeft; zo ja, vergelijken met `src/`.
 - [x] Vite-project opzetten (#2): `src/main.js` laadt dex, schermen, CSS en engine; `npm run build` → `dist/`; GitHub Action deployt naar Pages. React/TanStack-schil en Grok-scripts zijn dan niet meer nodig.
 - [x] Engine opsplitsen in delen per onderdeel: `src/engine/` (#3).
-- [ ] Echte modules met pure regels: `applyAction(state, action, rng)` (#9). Stap 1–3 klaar: bord, schijf, zetten en `applyAction` voor inzetten, lopen en einde beurt in `src/regels/`, met tests en opgenomen potjes. Nog: gevechten, kaarten, en online via acties.
+- [ ] Echte modules met pure regels: `applyAction(state, action, rng)` (#9). Stap 1–4b klaar: bord, schijf, zetten, statussen, gevechten en `applyAction` voor inzetten, lopen, aanvallen (met evolueren) en einde beurt in `src/regels/`, met tests en opgenomen potjes; het toeval komt uit één bron per potje. Nog: kaarten (4c) en online via acties (5).
 
 ## Fase 1 — Bugs en afwerking (label `bug`)
 - [x] Ontbrekende `sw.js` (service worker 404) oplossen of registratie weghalen (#4).

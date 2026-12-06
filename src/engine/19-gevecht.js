@@ -159,10 +159,11 @@ function markeerSlot(svgId, idx) {
   for (const e of [waas, mark]) { e.removeAttribute('data-start'); e.removeAttribute('data-end'); svg.appendChild(e); }
 }
 
-function spin(svgId, ms) {
+// Draait een schijf naar vak `idx`. Waar hij stopt, bepalen de regels
+// (src/regels/gevecht.js, met de toevalsbron van het potje); dit is de animatie.
+function spin(svgId, ms, idx) {
   return new Promise(res => {
     const svg = document.getElementById(svgId);
-    const idx = Math.floor(Spel.rng() * SLOT_COUNT);   // de regel-toevalsbron van dit potje (09-staat.js)
     // Animatie-instelling: 'uit' toont het resultaat meteen, 'snel' halveert.
     if (animOff()) {
       svg.style.transition = 'none';
@@ -255,10 +256,15 @@ function showClashStamp(r, aSlot, dSlot) {
   }, 1300);
 }
 
-async function runCombat(att, def) {
-  state.locked = true;
-  const defInitialNode = def.node; const attInitialNode = att.node; 
-  
+// Een gevecht afspelen (#9). De uitkomst staat al in het event: de regels
+// (src/regels/gevecht.js) hebben de schijven gedraaid met de toevalsbron van het
+// potje. Hier draaien de schijven naar die vakken, vliegen de aanvallen, en past
+// pasToe() daarna de gevolgen toe (src/regels/acties.js). Evolueren of een level
+// erbij volgen als eigen events (zie speelEvent en voerUit).
+async function speelGevecht(ev) {
+  const att = state.units[ev.att], def = state.units[ev.def], r = ev.r;
+  const defInitialNode = def.node; const attInitialNode = att.node;
+
   state.selected = null; const ov = document.getElementById('combat-overlay');
   const attDiskId = att.owner === 'p2' ? 'disk-top' : 'disk-bottom', defDiskId = def.owner === 'p2' ? 'disk-top' : 'disk-bottom';
   document.getElementById(att.owner==='p2'?'combat-top-name':'combat-bottom-name').textContent = unitName(att.defKey);
@@ -290,121 +296,62 @@ async function runCombat(att, def) {
     if (flash) { flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go'); }
   }
 
-  const [aIdx, dIdx] = await Promise.all([spin(attDiskId, 1600 + Math.random()*300), spin(defDiskId, 1900 + Math.random()*300)]);
-  let finalAIdx = aIdx, finalDIdx = dIdx;
+  await Promise.all([spin(attDiskId, 1600 + Math.random()*300, ev.spin.a), spin(defDiskId, 1900 + Math.random()*300, ev.spin.d)]);
 
   // HERKANSINGEN (Duel: Double Chance / Bright Powder). Tweede Kans laat je
   // eigen figuur opnieuw draaien, Verblinding dwingt de tegenstander ertoe.
-  const aFx = att.fx || {}, dFx = def.fx || {};
-  const respinAtt = aFx.respinSelf || dFx.respinFoe;
-  const respinDef = dFx.respinSelf || aFx.respinFoe;
-  if (respinAtt || respinDef) {
+  if (ev.respin) {
+    const respinAtt = ev.respin.a !== null, respinDef = ev.respin.d !== null;
     toast(respinAtt && respinDef ? tr('Beide figuren draaien opnieuw!', 'Both figures spin again!') : (respinAtt ? tr('Herkansing voor de aanvaller!', 'Respin for the attacker!') : tr('Herkansing voor de verdediger!', 'Respin for the defender!')));
-    const again = await Promise.all([
-      respinAtt ? spin(attDiskId, 1600 + Math.random()*300) : Promise.resolve(finalAIdx),
-      respinDef ? spin(defDiskId, 1900 + Math.random()*300) : Promise.resolve(finalDIdx),
+    await Promise.all([
+      respinAtt ? spin(attDiskId, 1600 + Math.random()*300, ev.respin.a) : Promise.resolve(),
+      respinDef ? spin(defDiskId, 1900 + Math.random()*300, ev.respin.d) : Promise.resolve(),
     ]);
-    finalAIdx = again[0]; finalDIdx = again[1];
     sfx('clash');
   }
 
-  if (att.status.includes('confusion')) finalAIdx = nextAttackIndex(aSlots, finalAIdx);
-  if (def.status.includes('confusion')) finalDIdx = nextAttackIndex(dSlots, finalDIdx);
-  // Scherpschutter (X Accuracy): een Miss schuift door naar het vak ernaast
-  if (aFx.xaccuracy && aSlots[finalAIdx].k === 'red') finalAIdx = nextAttackIndex(aSlots, finalAIdx);
-  if (dFx.xaccuracy && dSlots[finalDIdx].k === 'red') finalDIdx = nextAttackIndex(dSlots, finalDIdx);
-
   // Laat zien WELK vak je hebt gedraaid — inclusief het doorgeschoven vak bij
   // Verwarring of Scherpschutter, want dan wijst de wijzer zelf ernaast.
-  markeerSlot(attDiskId, finalAIdx); markeerSlot(defDiskId, finalDIdx);
+  markeerSlot(attDiskId, ev.markeer.a); markeerSlot(defDiskId, ev.markeer.d);
 
-  const attWasFrozen = att.status.includes('frozen'), defWasFrozen = def.status.includes('frozen');
-  let aSlot = attWasFrozen ? {k:'red'} : aSlots[finalAIdx];
-  let dSlot = defWasFrozen ? {k:'red'} : dSlots[finalDIdx];
-
-  // Vuurwervel / Fire Spin: blijf draaien tot je iets anders raakt; schade × aantal
-  const multiplyOnce = async (who, diskId, slots, slot, idx) => {
-    if (!slot || slot.effect !== 'multiply') return { slot, idx };
+  // Vuurwervel / Fire Spin: de schijf draait door zolang hij op dezelfde aanval
+  // stopt (de extra draaiingen staan in het event); schade × aantal.
+  const vuurwervel = async (diskId, slots, idx, draaiingen) => {
+    const slot = slots[idx];
     let times = 1;
-    for (let n = 0; n < 6; n++) {
+    for (const next of draaiingen) {
       toast(`${slotName(slot)} ×${times}!`);
-      const next = await spin(diskId, 800 + Math.random() * 250);
+      await spin(diskId, 800 + Math.random() * 250, next);
       const s = slots[next];
-      if (s && s.k === slot.k && s.name === slot.name) {
-        times++;
-        idx = next;
-        markeerSlot(diskId, idx);
-      } else {
-        markeerSlot(diskId, idx);
-        return { slot: { ...slot, v: (slot.v || 0) * times, name: `${slot.name} ×${times}` }, idx };
-      }
+      if (s && s.k === slot.k && s.name === slot.name) { times++; idx = next; }
+      markeerSlot(diskId, idx);
     }
-    return { slot: { ...slot, v: (slot.v || 0) * times, name: `${slot.name} ×${times}` }, idx };
   };
-  {
-    const am = await multiplyOnce(att, attDiskId, aSlots, aSlot, finalAIdx);
-    aSlot = am.slot; finalAIdx = am.idx;
-    const dm = await multiplyOnce(def, defDiskId, dSlots, dSlot, finalDIdx);
-    dSlot = dm.slot; finalDIdx = dm.idx;
-  }
+  await vuurwervel(attDiskId, aSlots, ev.markeer.a, ev.vuurwervel.a);
+  await vuurwervel(defDiskId, dSlots, ev.markeer.d, ev.vuurwervel.d);
 
-  if (att.status.includes('bulwark')) { att.status = att.status.filter(s => s !== 'bulwark'); if (aSlot.k === 'red') aSlot = {k:'blue'}; }
-  if (def.status.includes('bulwark')) { def.status = def.status.filter(s => s !== 'bulwark'); if (dSlot.k === 'red') dSlot = {k:'blue'}; }
-
-  // Krachtstoot / Voorrang / Vervloeking passen het gedraaide vak aan
-  aSlot = applyPlateFx(att, aSlot);
-  dSlot = applyPlateFx(def, dSlot);
-
-  const r = resolve(aSlot, dSlot); let html = "";
+  // Waarmee er gevochten wordt (na Bolwerk en kaarten) en de uitkomst: uit de regels
+  const aSlot = ev.aSlot, dSlot = ev.dSlot; let html = "";
   const clashEl = document.getElementById('clash-moves');
   if (clashEl) {
     clashEl.innerHTML = `<span class="mv-att">${moveLabel(aSlot)}</span><span class="vs">VS</span><span class="mv-def">${moveLabel(dSlot)}</span>`;
   }
 
-  // Schildwacht (X Defend): overleeft een klap van 10 t/m 100.
-  // Laatste Adem (Focus Band): kan deze beurt helemaal niet verslagen worden.
-  const saved = [];
-  if (r.attKO && (aFx.focus || (aFx.xdefend && (dSlot.v || 0) >= 10 && (dSlot.v || 0) <= 100))) { r.attKO = false; saved.push(unitName(att.defKey)); }
-  if (r.defKO && (dFx.focus || (dFx.xdefend && (aSlot.v || 0) >= 10 && (aSlot.v || 0) <= 100))) { r.defKO = false; saved.push(unitName(def.defKey)); }
-  clearPlateFx(att); clearPlateFx(def);
-
-  // Onverwoestbaar (Ruinous Helix): eerste KO wordt geen KO — de unit trekt
-  // terug naar de bank en de tegenstander levelt NIET. Eenmalig per potje.
-  let attRetreat = false, defRetreat = false;
-  if (r.attKO && abilityOf(att) === 'undying' && !att.undyingUsed) { att.undyingUsed = true; r.attKO = false; attRetreat = true; }
-  if (r.defKO && abilityOf(def) === 'undying' && !def.undyingUsed) { def.undyingUsed = true; r.defKO = false; defRetreat = true; }
-  const hasSpecial = (u) => u.status.some(s => ['poison','badlypoison','burn','paralysis','confusion','sleep','frozen','curse'].includes(s));
-  if (r.attKO && abilityOf(att) === 'sturdy' && !hasSpecial(att)) { r.attKO = false; saved.push(unitName(att.defKey)); }
-  if (r.defKO && abilityOf(def) === 'sturdy' && !hasSpecial(def)) { r.defKO = false; saved.push(unitName(def.defKey)); }
-
-  let attNextNode = att.node;
-  let defNextNode = def.node;
-  let attToBench = false;
-  let defToBench = false;
-  let attBenchOnly = false, defBenchOnly = false;
-
-  if (r.attKO) { html += `<span class="ko">${unitName(att.defKey)} ${tr('is verslagen!', 'is knocked out!')}</span><br>`; attNextNode = null; attToBench = true; }
-  if (r.defKO) { html += `<span class="ko">${unitName(def.defKey)} ${tr('is verslagen!', 'is knocked out!')}</span><br>`; defNextNode = null; defToBench = true; }
-  if (r.attBench) { html += `<span class="status">${unitName(att.defKey)} ${tr('gaat terug naar de zijlijn!', 'returns to the bench!')}</span><br>`; attNextNode = null; attBenchOnly = true; }
-  if (r.defBench) { html += `<span class="status">${unitName(def.defKey)} ${tr('gaat terug naar de zijlijn!', 'returns to the bench!')}</span><br>`; defNextNode = null; defBenchOnly = true; }
-  if (attRetreat) { html += `<span class="status">${unitName(att.defKey)} — ${tr('Onverwoestbaar! Trekt terug.', 'Undying! Retreats.')}</span><br>`; attNextNode = null; }
-  if (defRetreat) { html += `<span class="status">${unitName(def.defKey)} — ${tr('Onverwoestbaar! Trekt terug.', 'Undying! Retreats.')}</span><br>`; defNextNode = null; }
-
-  if (r.defKO && !r.attKO) { attNextNode = defInitialNode; }
-
-  if (r.statusOnAtt) { applyCondition(att, r.statusOnAtt); html += `<span class="status">-> ${statusLabel(r.statusOnAtt).toUpperCase()}</span><br>`; }
-  if (r.statusOnDef) { applyCondition(def, r.statusOnDef); html += `<span class="status">-> ${statusLabel(r.statusOnDef).toUpperCase()}</span><br>`; }
-
-  // Contact-abilities: status op de overlevende tegenstander (en op zichzelf bij Helse Jacht)
-  const applyContact = (src, tgt, srcSurvives, tgtSurvives) => {
-    const st = contactStatusOf(abilityOf(src)); if (!st) return;
-    if (tgtSurvives && !tgt.status.includes(st)) { applyCondition(tgt, st); html += `<span class="status">${unitName(src.defKey)}: ${unitName(tgt.defKey)} -> ${statusLabel(st).toUpperCase()}</span><br>`; }
-    if (abilityOf(src) === 'infernal' && srcSurvives && !src.status.includes('burn')) applyCondition(src, 'burn');
-  };
-  applyContact(att, def, !attToBench, !defToBench);
-  applyContact(def, att, !defToBench, !attToBench);
-
-  for (const nm of saved) html += `<span class="status">${nm} ${tr('houdt stand dankzij je kaart!', 'holds on thanks to your plate!')}</span><br>`;
+  // Wat er gebeurt, in woorden. Schildwacht en Laatste Adem (kaarten) en Stevig
+  // houden een figuur overeind (ev.gered); Onverwoestbaar trekt terug i.p.v. KO.
+  const attRetreat = ev.attRetreat, defRetreat = ev.defRetreat;
+  const naam = (uid) => unitName(state.units[uid].defKey);
+  if (r.attKO) html += `<span class="ko">${unitName(att.defKey)} ${tr('is verslagen!', 'is knocked out!')}</span><br>`;
+  if (r.defKO) html += `<span class="ko">${unitName(def.defKey)} ${tr('is verslagen!', 'is knocked out!')}</span><br>`;
+  if (r.attBench) html += `<span class="status">${unitName(att.defKey)} ${tr('gaat terug naar de zijlijn!', 'returns to the bench!')}</span><br>`;
+  if (r.defBench) html += `<span class="status">${unitName(def.defKey)} ${tr('gaat terug naar de zijlijn!', 'returns to the bench!')}</span><br>`;
+  if (attRetreat) html += `<span class="status">${unitName(att.defKey)} — ${tr('Onverwoestbaar! Trekt terug.', 'Undying! Retreats.')}</span><br>`;
+  if (defRetreat) html += `<span class="status">${unitName(def.defKey)} — ${tr('Onverwoestbaar! Trekt terug.', 'Undying! Retreats.')}</span><br>`;
+  if (r.statusOnAtt) html += `<span class="status">-> ${statusLabel(r.statusOnAtt).toUpperCase()}</span><br>`;
+  if (r.statusOnDef) html += `<span class="status">-> ${statusLabel(r.statusOnDef).toUpperCase()}</span><br>`;
+  // Contact-abilities: status op de overlevende tegenstander
+  for (const c of ev.contact) html += `<span class="status">${naam(c.van)}: ${naam(c.naar)} -> ${statusLabel(c.st).toUpperCase()}</span><br>`;
+  for (const uid of ev.gered) html += `<span class="status">${naam(uid)} ${tr('houdt stand dankzij je kaart!', 'holds on thanks to your plate!')}</span><br>`;
   if (!r.attKO && !r.defKO && !attRetreat && !defRetreat && !r.statusOnAtt && !r.statusOnDef && !r.attBench && !r.defBench && !html) html += `<span style="opacity:0.8;font-style:italic">${noEffectReason(aSlot, dSlot)}</span>`;
   showClashStamp(r, aSlot, dSlot);
 
@@ -465,49 +412,20 @@ async function runCombat(att, def) {
     if (fxD) boardImpact(attInitialNode, fxD);   // en andersom
   }
 
-  att.node = attNextNode;
-  def.node = defNextNode;
-  if (attToBench) { koUnit(att); queueFX(NODES[attInitialNode].x, NODES[attInitialNode].y, 'burst'); zielNaarHC(att, attInitialNode); }
-  if (defToBench) { koUnit(def); queueFX(NODES[defInitialNode].x, NODES[defInitialNode].y, 'burst'); zielNaarHC(def, defInitialNode); }
-  if (attBenchOnly) { att.node = null; if (r.statusOnAtt === 'wait') markWait(att); state.bench[att.owner].push(att.uid); queueFX(NODES[attInitialNode].x, NODES[attInitialNode].y, 'poof'); }
-  if (defBenchOnly) { def.node = null; if (r.statusOnDef === 'wait') markWait(def); state.bench[def.owner].push(def.uid); queueFX(NODES[defInitialNode].x, NODES[defInitialNode].y, 'poof'); }
-  // Onverwoestbaar-terugtocht: statussen behouden (geen P.C.-genezing), wél 'wait'
-  if (attRetreat) { markWait(att); state.bench[att.owner].push(att.uid); queueFX(NODES[attInitialNode].x, NODES[attInitialNode].y, 'poof'); }
-  if (defRetreat) { markWait(def); state.bench[def.owner].push(def.uid); queueFX(NODES[defInitialNode].x, NODES[defInitialNode].y, 'poof'); }
-
-  // Duel-regel (Serebii): Frozen wordt na een gevecht gewist, ongeacht de uitkomst
-  if (attWasFrozen) att.status = att.status.filter(s => s !== 'frozen');
-  if (defWasFrozen) def.status = def.status.filter(s => s !== 'frozen');
-
-  // EVOLUTIE OF LEVEL-UP (Duel-regel + onze huisregel).
-  // Duel: wie een gevecht wint en z'n evolutie eronder heeft hangen, MAG
-  // evolueren — hij mag ook weigeren. Wij hadden al de huisregel "winnen = een
-  // level erbij". Die twee komen hier samen als een echte keuze: evolueer je,
-  // dan krijg je de hele schijf van je evolutie mét de Duel-bonus; weiger je,
-  // dan groeit je huidige schijf zoals altijd.
-  // "Verslaan óf verdringen" telt allebei als winst — Onverwoestbaar duwt de
-  // verdediger van z'n plek zonder KO, en dat is in Duel ook een gewonnen gevecht.
-  const attWon = (r.defKO || defRetreat) && !r.attKO && !attRetreat;
-  const defWon = (r.attKO || attRetreat) && !r.defKO && !defRetreat;
-  if (attWon) { if (!(await vraagEvolutie(att))) levelUp(att); }
-  if (defWon) { if (!(await vraagEvolutie(def))) levelUp(def); }
-
-  if (r.defKO && !r.attKO && att.node) {
-    if (NODES[att.node].type==='goal' && NODES[att.node].owner !== att.owner) { endMatch(att.owner, 'goal'); return; }
-  }
-  state.locked = false;
-  afterAction();
+  // De gevolgen (KO, zijlijn, terugtrekken, statussen, plekken): src/regels/acties.js.
+  // Onverwoestbaar-terugtocht: statussen behouden (geen P.C.-genezing), wél Wacht.
+  Regels.pasToe(state, UNIT_DEFS, ev);
+  if (r.attKO) { queueFX(NODES[attInitialNode].x, NODES[attInitialNode].y, 'burst'); zielNaarHC(att, attInitialNode); }
+  if (r.defKO) { queueFX(NODES[defInitialNode].x, NODES[defInitialNode].y, 'burst'); zielNaarHC(def, defInitialNode); }
+  if (r.attBench) queueFX(NODES[attInitialNode].x, NODES[attInitialNode].y, 'poof');
+  if (r.defBench) queueFX(NODES[defInitialNode].x, NODES[defInitialNode].y, 'poof');
+  if (attRetreat) queueFX(NODES[attInitialNode].x, NODES[attInitialNode].y, 'poof');
+  if (defRetreat) queueFX(NODES[defInitialNode].x, NODES[defInitialNode].y, 'poof');
+  // Daarna: evolueren of een level erbij voor de winnaar, en of de aanvaller nu
+  // op het vijandelijke doel staat (de volgende events, zie src/regels/acties.js).
 }
 
 // De uitkomst van een botsing en level-up van de schijf: src/regels/schijf.js.
 function resolve(a, d) { return Regels.resolve(a, d); }
 function levelSlotBoost(u, n = 8) { Regels.levelSlotBoost(u.slots, n); }
-
-function levelUp(u) {
-  if (u.level >= 4) return; u.level++;
-  levelSlotBoost(u);
-  sfx('levelup');
-  if (u.node && NODES[u.node]) queueFX(NODES[u.node].x, NODES[u.node].y, 'level:' + u.level);
-  toast(`${unitName(u.defKey)} → Level ${u.level}!`);
-}
 

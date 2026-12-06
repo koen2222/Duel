@@ -230,15 +230,13 @@ function aiTurn() {
     let pick = 0;
     if (cfg.slip && actions.length > 1 && Math.random() < cfg.slip) pick = 1 + Math.floor(Math.random() * Math.min(2, actions.length - 1));
     const best = actions[pick];
-    // Inzetten en lopen gaan langs dezelfde weg als bij de speler (voerUit → src/regels/acties.js)
+    // Inzetten, lopen en aanvallen gaan langs dezelfde weg als bij de speler (voerUit → src/regels/acties.js)
     if (best.type === 'deploy') { state.locked = true; voerUit({ t: 'inzet', uid: best.uid, punt: best.target }); }
     else if (best.type === 'move') { state.locked = true; voerUit({ t: 'zet', uid: best.uid, punt: best.target, meteenKlaar: true }); }   // de computer valt niet na een stap aan
-    else if (best.type === 'attack') { 
-        state.locked = true; const u = state.units[best.uid]; const standNode = standplaatsVoor(u, best.target);
-        if (standNode) {
-            if (standNode !== u.node) { moveUnit(u, standNode).then(() => { state.actionsLeft--; runCombat(u, state.units[best.defenderUid]); }); }
-            else { state.actionsLeft--; runCombat(u, state.units[best.defenderUid]); }
-        } else { state.locked = false; setTimeout(endTurn, 300); }
+    else if (best.type === 'attack') {
+      state.locked = true;
+      if (standplaatsVoor(state.units[best.uid], best.target)) voerUit({ t: 'zet', uid: best.uid, punt: best.target });
+      else { state.locked = false; setTimeout(endTurn, 300); }   // geen plek om vanaf te vechten
     }
   }, Math.max(120, cfg.think * (animScale() || 0.35)));
 }

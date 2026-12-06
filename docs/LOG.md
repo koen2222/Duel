@@ -2,6 +2,27 @@
 
 Nieuwste bovenaan. Formaat: datum — wie — wat.
 
+## 2026-12-06 — Claude — gevechten via de regels (#9, stap 4b)
+- Stap 4a (PR #35) samengevoegd.
+- 4b: een aanval gaat nu net als inzetten en lopen via `voerUit()` en de regels. Speler, computer en online gebruiken hetzelfde pad.
+  - `src/regels/gevecht.js`: `gevechtUitkomst(staat, defs, att, def, rng)` draait de schijven en beslist het hele gevecht: herkansingen, Verwarring, Scherpschutter, Vuurwervel, Bevroren, Bolwerk, kaarten, beschermingen en contact-abilities. Verder `applyPlateFx`, `kanEvolueren` en `evolutieBonus`.
+  - `src/regels/status.js`: `applyCondition`, `immuneTo` en `markWait`, verhuisd uit `09-staat.js`.
+  - `src/regels/acties.js`: een `zet` op een vijand geeft `aanval` en `gevecht`, en dan `levelUp` of `evoVraag`. Daarna volgt `gevechtKlaar` (omsingelen, lockout) of `einde` (doel). Evolueren is een eigen actie: `{ t: 'evo', uid, ja, level }`.
+  - Engine: `runCombat` is `speelGevecht(ev)` geworden, met dezelfde animaties; de schijven draaien naar het vak uit het event. `vraagEvolutie`/`doeEvolutie` zijn vervangen door `kiesEvolutie` en `evoLevel`.
+  - `tools/balans.mjs` rekent nu alleen met `src/regels/`. `tools/engine.mjs` werd niet meer gebruikt en is weg.
+- Getest:
+  - `npm test`: 75 tests, waarvan 21 nieuw (gevecht, statussen, aanvallen en evolueren).
+  - De opgenomen potjes zijn opnieuw gemaakt, nu met `regelZaad` en evolutiekeuzes. Ze worden helemaal nagespeeld, inclusief gevechten en evoluties.
+  - De oude en de nieuwe build met hetzelfde zaad geven byte voor byte hetzelfde potje. Getest met 6 hotseat-potjes (76 gevechten, 22 evolutievragen) en 6 solo-potjes tegen de computer.
+  - 1400 nagebootste gevechten op oud en nieuw (kaarten, statussen, abilities, evolueren) gaven dezelfde uitkomst, op één verschil na. Na een lockout-einde blijft `locked` aan, zoals al bij een doel-einde. Dat is onschuldig: na het einde reageert niets meer.
+  - Rooktest en online-test geslaagd (online: 78 zetten, 35 aanvallen, borden 224× gelijk).
+  - Met animaties aan stopt de wijzer op het gemarkeerde vak (12 van 12 keer), zonder fouten in de console.
+- Open punten. Deze bestonden al en zijn niet veranderd:
+  - Online verschijnt de tip "Nog N MP …" na een stap ook als de zet van de tegenstander wordt afgespeeld.
+  - Als een figuur met Onverwoestbaar zich terugtrekt, staat er toch "GEEN EFFECT".
+  - Stevig meldt "houdt stand dankzij je kaart!", terwijl het een ability is.
+- Volgende: 4c (kaarten via de regels), daarna stap 5 (online via acties).
+
 ## 2026-12-06 — Claude — één toevalsbron voor de regels (#9, stap 4a)
 - Stap 3 (PR #34) samengevoegd en live gecontroleerd. Pagina, rooktest, omsingel-hint en aanvallen na een stap werken.
 - Koen: "ga door" met stap 4 (gevechten en kaarten).

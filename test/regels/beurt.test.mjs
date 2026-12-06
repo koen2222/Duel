@@ -1,19 +1,27 @@
-// Tests voor inzetten, lopen en de beurtwissel (src/regels/acties.js), met
-// opgezette standen voor gevallen die in opgenomen potjes zelden voorkomen.
-// Draaien: npm test
+// Tests voor inzetten, lopen, aanvallen (met evolueren) en de beurtwissel
+// (src/regels/acties.js), met opgezette standen voor gevallen die in opgenomen
+// potjes zelden voorkomen. Draaien: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { applyAction, beslis } from '../../src/regels/acties.js';
+import { evolutieBonus } from '../../src/regels/gevecht.js';
 
+// Een schijf van 96 vakken; `vakken` herhaalt zich (één vak = de hele schijf).
+const schijf = (...vakken) => Array.from({ length: 96 }, (_, i) => ({ ...vakken[Math.floor(i * vakken.length / 96)] }));
 const defs = {
   een: { mp: 1 }, twee: { mp: 2 },
   berg: { mp: 1, ability: 'mountain' }, schudder: { mp: 1, ability: 'shed' }, zegen: { mp: 2, ability: 'blessing' },
+  sterk: { mp: 2, slots: schijf({ k: 'white', v: 100, name: 'Klap' }) },
+  zwak: { mp: 1, slots: schijf({ k: 'white', v: 10, name: 'Tik' }) },
+  groot: { mp: 2, slots: schijf({ k: 'white', v: 120, name: 'Dreun' }) },
+  gemengd: { mp: 2, slots: schijf({ k: 'white', v: 100, name: 'Klap' }, { k: 'red' }) },   // vak 0–47 Klap, 48–95 Miss
+  taai: { mp: 1, ability: 'undying', slots: schijf({ k: 'white', v: 10, name: 'Tik' }) },
 };
 // stand({ u1: ['twee', 'p1', 'B2', ['sleep']] }) — zonder punt staat een figuur op de zijlijn.
 function stand(figuren, extra = {}) {
   const units = {}, bench = { p1: [], p2: [] };
   for (const [uid, [defKey, owner, node, status = []]] of Object.entries(figuren)) {
-    units[uid] = { uid, defKey, owner, node: node || null, status: [...status], fx: {}, level: 1 };
+    units[uid] = { uid, defKey, owner, node: node || null, status: [...status], fx: {}, level: 1, slots: structuredClone(defs[defKey].slots || []) };
     if (!node) bench[owner].push(uid);
   }
   return {
@@ -23,6 +31,8 @@ function stand(figuren, extra = {}) {
   };
 }
 const soorten = (events) => events.map((e) => e.e + (e.reden ? ':' + e.reden : '') + (e.soort ? ':' + e.soort : ''));
+// Toeval voor de tests: geeft de getallen op volgorde (en faalt als er meer nodig zijn).
+const toeval = (...getallen) => () => { assert.ok(getallen.length, 'meer toeval gebruikt dan verwacht'); return getallen.shift(); };
 
 test('inzetten: vanaf het dichtstbijzijnde startpunt, en de zet telt', () => {
   const s = stand({ u1: ['twee', 'p1'], u7: ['een', 'p2', 'T1'] });
@@ -99,9 +109,9 @@ test('lockout: wie aan het begin van zijn beurt niets kan, verliest', () => {
   assert.equal(s.winnaar, 'p1');
 });
 
-test('aanvallen hoort nog niet bij deze stap', () => {
+test('een aanval zonder toeval (rng) wordt geweigerd', () => {
   const s = stand({ u1: ['een', 'p1', 'B2'], u7: ['een', 'p2', 'G1'] });
-  assert.throws(() => beslis(s, defs, { t: 'zet', uid: 'u1', punt: 'G1' }), /aanvallen volgt/);
+  assert.throws(() => beslis(s, defs, { t: 'zet', uid: 'u1', punt: 'G1' }), /toeval nodig/);
 });
 
 test('aanvallen na een stap: MP over en een vijand binnen bereik → de zet is nog niet af', () => {
@@ -132,3 +142,102 @@ test('de beurtwissel sluit een openstaande stap af', () => {
   assert.equal(s.naZet, null);
   assert.equal(s.turn, 'p2');
 });
+
+test('aanvallen: de winnaar neemt de plek van de verliezer in en gaat een level omhoog; de verliezer gaat naar het P.C.', () => {
+  const s = stand({ u1: ['sterk', 'p1', 'L2'], u7: ['zwak', 'p2', 'L1'] });
+  const events = applyAction(s, defs, { t: 'zet', uid: 'u1', punt: 'L1' }, toeval(0.5, 0.5));
+  assert.deepEqual(soorten(events), ['aanval', 'gevecht', 'levelUp', 'gevechtKlaar']);
+  assert.equal(s.units.u1.node, 'L1');
+  assert.equal(s.units.u1.level, 2);
+  assert.equal(s.units.u7.node, null);
+  assert.deepEqual(s.hc.p2, ['u7']);
+  assert.equal(s.actionsLeft, 0, 'de aanval was de zet van deze beurt');
+});
+
+test('aanvallen van verder weg: eerst lopen naar het dichtstbijzijnde punt naast de vijand', () => {
+  const s = stand({ u1: ['sterk', 'p1', 'L3'], u7: ['zwak', 'p2', 'L1'] });
+  const events = applyAction(s, defs, { t: 'zet', uid: 'u1', punt: 'L1' }, toeval(0.5, 0.5));
+  assert.deepEqual(soorten(events), ['loop', 'aanval', 'gevecht', 'levelUp', 'gevechtKlaar']);
+  assert.equal(events[0].naar, 'L2');
+  assert.equal(s.units.u1.node, 'L1');
+});
+
+test('de verdediger wint: hij blijft staan en gaat een level omhoog', () => {
+  const s = stand({ u1: ['zwak', 'p1', 'L2'], u2: ['een', 'p1'], u7: ['sterk', 'p2', 'L1'] });
+  const events = applyAction(s, defs, { t: 'zet', uid: 'u1', punt: 'L1' }, toeval(0.5, 0.5));
+  assert.deepEqual(soorten(events), ['aanval', 'gevecht', 'levelUp', 'gevechtKlaar']);
+  assert.equal(events[2].uid, 'u7');
+  assert.equal(s.units.u7.node, 'L1');
+  assert.deepEqual(s.hc.p1, ['u1']);
+});
+
+test('het toeval van een gevecht komt alleen uit de meegegeven rng: eerst de aanvaller, dan de verdediger', () => {
+  const s = stand({ u1: ['gemengd', 'p1', 'L2'], u7: ['gemengd', 'p2', 'L1'] });
+  const gevecht = applyAction(s, defs, { t: 'zet', uid: 'u1', punt: 'L1' }, toeval(0.1, 0.9)).find((e) => e.e === 'gevecht');
+  assert.deepEqual(gevecht.spin, { a: 9, d: 86 });   // Klap tegen Miss
+  assert.equal(gevecht.r.defKO, true);
+  const s2 = stand({ u1: ['gemengd', 'p1', 'L2'], u7: ['gemengd', 'p2', 'L1'] });
+  const g2 = applyAction(s2, defs, { t: 'zet', uid: 'u1', punt: 'L1' }, toeval(0.9, 0.1)).find((e) => e.e === 'gevecht');
+  assert.equal(g2.r.attKO, true, 'omgekeerd: de aanvaller mist');
+});
+
+test('evolueren: wie wint en zijn evolutie eronder heeft, kiest eerst; ja = de schijf van de evolutie plus de bonus', () => {
+  const s = stand({ u1: ['sterk', 'p1', 'L2'], u7: ['zwak', 'p2', 'L1'] });
+  Object.assign(s.units.u1, { evoMap: { sterk: 'groot', groot: 'zwak' }, evoKey: 'groot' });
+  assert.deepEqual(soorten(applyAction(s, defs, { t: 'zet', uid: 'u1', punt: 'L1' }, toeval(0.5, 0.5))), ['aanval', 'gevecht', 'evoVraag']);
+  assert.deepEqual(s.evoVraag, { uid: 'u1', aanvaller: 'u1', doelCheck: true });
+  assert.throws(() => beslis(s, defs, { t: 'einde' }), /eerst kiezen/);
+  assert.throws(() => beslis(s, defs, { t: 'evo', uid: 'u7', ja: true }), /ongeldige zet/);
+  assert.deepEqual(soorten(applyAction(s, defs, { t: 'evo', uid: 'u1', ja: true, level: 3 })), ['evoAntwoord', 'evolutie', 'gevechtKlaar']);
+  const u = s.units.u1;
+  assert.equal(s.evoVraag, null);
+  assert.equal(u.defKey, 'groot');
+  assert.equal(u.level, 3, 'het level van de evolutie uit de collectie');
+  assert.deepEqual(u.slots, evolutieBonus(defs.groot.slots));
+  assert.equal(u.slots[0].v, 130);
+  assert.equal(u.evoKey, 'zwak', 'een keten van drie: hij kan nóg een keer evolueren');
+  assert.equal(u.evolved, false);
+});
+
+test('evolueren: nee = een level erbij, zoals altijd', () => {
+  const s = stand({ u1: ['sterk', 'p1', 'L2'], u7: ['zwak', 'p2', 'L1'] });
+  Object.assign(s.units.u1, { evoMap: { sterk: 'groot' }, evoKey: 'groot' });
+  applyAction(s, defs, { t: 'zet', uid: 'u1', punt: 'L1' }, toeval(0.5, 0.5));
+  assert.deepEqual(soorten(applyAction(s, defs, { t: 'evo', uid: 'u1', ja: false })), ['evoAntwoord', 'levelUp', 'gevechtKlaar']);
+  assert.equal(s.units.u1.defKey, 'sterk');
+  assert.equal(s.units.u1.level, 2);
+});
+
+test('het doel: wie de verdediger op diens eigen doel verslaat, staat erop en wint (ook na het evolueren)', () => {
+  const s = stand({ u1: ['sterk', 'p1', 'T2'], u7: ['zwak', 'p2', 'G2'] });
+  assert.deepEqual(soorten(applyAction(s, defs, { t: 'zet', uid: 'u1', punt: 'G2' }, toeval(0.5, 0.5))), ['aanval', 'gevecht', 'levelUp', 'einde:goal']);
+  assert.equal(s.winnaar, 'p1');
+  const s2 = stand({ u1: ['sterk', 'p1', 'T2'], u7: ['zwak', 'p2', 'G2'] });
+  Object.assign(s2.units.u1, { evoMap: { sterk: 'groot' }, evoKey: 'groot' });
+  applyAction(s2, defs, { t: 'zet', uid: 'u1', punt: 'G2' }, toeval(0.5, 0.5));
+  assert.equal(s2.over, false, 'nog niet: eerst kiezen');
+  assert.deepEqual(soorten(applyAction(s2, defs, { t: 'evo', uid: 'u1', ja: true, level: 1 })), ['evoAntwoord', 'evolutie', 'einde:goal']);
+});
+
+test('na het gevecht: Bolwerk is op, Bevroren gaat eraf, kaart-effecten zijn verbruikt', () => {
+  const s = stand({ u1: ['gemengd', 'p1', 'L2', ['bulwark']], u7: ['gemengd', 'p2', 'L1', ['frozen']] });
+  s.units.u1.fx = { xattack: true };
+  const gevecht = applyAction(s, defs, { t: 'zet', uid: 'u1', punt: 'L1' }, toeval(0.9, 0.1)).find((e) => e.e === 'gevecht');
+  assert.deepEqual(gevecht.aSlot, { k: 'blue' }, 'Bolwerk: Miss wordt Ontwijken');
+  assert.deepEqual(gevecht.dSlot, { k: 'red' }, 'Bevroren: altijd Miss');
+  assert.deepEqual(s.units.u1.status, []);
+  assert.deepEqual(s.units.u7.status, []);
+  assert.deepEqual(s.units.u1.fx, {});
+});
+
+test('Onverwoestbaar: de eerste KO wordt terugtrekken naar de zijlijn (met Wacht, statussen blijven), en dat telt als winst', () => {
+  const s = stand({ u1: ['sterk', 'p1', 'L2'], u7: ['taai', 'p2', 'L1', ['poison']] });
+  const events = applyAction(s, defs, { t: 'zet', uid: 'u1', punt: 'L1' }, toeval(0.5, 0.5));
+  assert.deepEqual(soorten(events), ['aanval', 'gevecht', 'levelUp', 'gevechtKlaar']);
+  assert.equal(events[1].defRetreat, true);
+  assert.deepEqual(s.bench.p2, ['u7']);
+  assert.deepEqual(s.units.u7.status, ['poison', 'wait']);
+  assert.equal(s.units.u7.undyingUsed, true);
+  assert.equal(s.units.u1.node, 'L2', 'geen KO: de aanvaller blijft staan');
+});
+

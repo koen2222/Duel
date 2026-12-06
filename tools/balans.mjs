@@ -2,8 +2,8 @@
 // Balansanalyse (#8): rekent voor elke figuur uit hoe vaak hij een gevecht wint
 // tegen elke andere figuur, puur op basis van de schijven. De regels
 // komen uit dezelfde code als het spel: de schijfregels (resolve() enz.) uit
-// src/regels/schijf.js, en applyPlateFx() rechtstreeks uit de engine
-// (src/engine/). Zo wijkt dit script nooit af van het spel.
+// src/regels/schijf.js en de kaart-effecten (applyPlateFx) uit
+// src/regels/gevecht.js. Zo wijkt dit script nooit af van het spel.
 //
 // Gebruik:  node tools/balans.mjs          → markdown (zie docs/BALANS.md)
 //           node tools/balans.mjs --csv    → alle figuren als CSV
@@ -13,27 +13,12 @@
 // veld (verslagen of naar de zijlijn), "verlies" = zelf van het veld.
 import fs from 'node:fs';
 import path from 'node:path';
-import { leesEngine } from './engine.mjs';
 import * as Schijf from '../src/regels/schijf.js';
+import { applyPlateFx } from '../src/regels/gevecht.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const engine = leesEngine();
 const dex = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/dex.json'), 'utf8'));
-
-// --- Regels uit de engine halen ---------------------------------------------
-function bron(naam) {
-  const i = engine.indexOf(`function ${naam}(`);
-  if (i < 0) throw new Error(`${naam}() niet gevonden in src/engine/`);
-  let j = engine.indexOf('{', i);
-  for (let diepte = 0; j < engine.length; j++) {
-    if (engine[j] === '{') diepte++;
-    else if (engine[j] === '}' && --diepte === 0) break;
-  }
-  return engine.slice(i, j + 1);
-}
-const regels = { ...Schijf, applyPlateFx: new Function(`${bron('applyPlateFx')}\nreturn applyPlateFx;`)() };
-const plateBron = bron('plateCost'); // alleen ter controle dat de kaarten er nog zijn
-void plateBron;
+const regels = { ...Schijf, applyPlateFx };
 
 // --- Schijven ----------------------------------------------------------------
 // Precies zoals de engine ze opbouwt (applyDex() → laadDex()).
@@ -41,7 +26,8 @@ const { UNIT_DEFS } = Schijf.laadDex(dex);
 const schijf = (e) => UNIT_DEFS[e.id].slots;
 
 // Kansverdeling van het vak waarop de wijzer uitkomt, met de effecten die
-// runCombat() vóór resolve() toepast: Scherpschutter, Vuurwervel en kaarten.
+// het gevecht (gevechtUitkomst in src/regels/gevecht.js) vóór resolve()
+// toepast: Scherpschutter, Vuurwervel en kaarten.
 function verdeling(slots, fx = {}) {
   const n = slots.length;
   const uit = new Map();
@@ -72,7 +58,7 @@ function duel(dx, dy, fxX = {}) {
   for (const a of dx) for (const d of dy) {
     const p = a.p * d.p;
     const r = regels.resolve(a.s, d.s);
-    // Schildwacht / Laatste Adem van X (zie runCombat).
+    // Schildwacht / Laatste Adem van X (zie gevechtUitkomst).
     if (r.attKO && (fxX.focus || (fxX.xdefend && (d.s.v || 0) >= 10 && (d.s.v || 0) <= 100))) r.attKO = false;
     if (r.defKO || r.defBench) winst += p;
     if (r.attKO || r.attBench) verlies += p;
@@ -141,7 +127,7 @@ if (process.argv.includes('--csv')) {
 }
 
 const out = [];
-out.push(`Gegenereerd met \`node tools/balans.mjs\` uit \`src/dex.json\` en \`src/engine/\` (${figuren.length} figuren).`, '');
+out.push(`Gegenereerd met \`node tools/balans.mjs\` uit \`src/dex.json\` en \`src/regels/\` (${figuren.length} figuren).`, '');
 out.push('### Gemiddelde netto per zeldzaamheid en MP', '');
 out.push('Netto = kans dat de tegenstander van het veld gaat min kans dat je zelf van het veld gaat, gemiddeld over alle 151 tegenstanders. Tussen haakjes: aantal figuren.', '');
 out.push('| Zeldz. | MP 0 | MP 1 | MP 2 | MP 3 | Alle |', '|---|---|---|---|---|---|');
