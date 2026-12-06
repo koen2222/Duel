@@ -10,7 +10,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { leesEngine } from '../tools/engine.mjs';
+import { NODES } from '../src/regels/bord.js';
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(process.argv[2] || path.join(HIER, '../dist'));
@@ -18,10 +18,7 @@ const MAX_ZETTEN = Number(process.env.MAX_ZETTEN || 80);
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
 const fail = (m) => { console.error('FAIL:', m); process.exitCode = 1; };
 
-// Spiegeling van het bord, berekend uit de echte bordcode in de engine.
-const engine = leesEngine();
-const bordCode = engine.slice(engine.indexOf('const BOARD_CX'), engine.indexOf('const ADJ = {}'));
-const NODES = new Function(`${bordCode}; return NODES;`)();
+// Spiegeling van het bord, berekend uit het echte bord (src/regels/bord.js).
 const SPIEGEL = {};
 for (const [k, n] of Object.entries(NODES)) SPIEGEL[k] = Object.keys(NODES).find((m) => NODES[m].x === 540 - n.x && NODES[m].y === 890 - n.y);
 const spUid = (u) => 'u' + (+u.slice(1) <= 6 ? +u.slice(1) + 6 : +u.slice(1) - 6);

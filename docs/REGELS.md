@@ -23,7 +23,7 @@ Per beurt **één actie** (`actionsLeft = 1`), en daarvóór eventueel **één k
 Standaard eindigt de beurt automatisch na je actie (`autoEndTurn`).
 
 ## Gevecht
-Beide figuren draaien hun schijf (96 vakken). Vergelijking (`resolve`):
+Beide figuren draaien hun schijf (96 vakken). Vergelijking (`resolve` in `src/regels/schijf.js`; vastgelegd als tests in `test/regels/schijf.test.mjs`):
 | Aanvaller ↓ / Verdediger → | Wit/Goud | Paars | Blauw | Rood (Miss) |
 |---|---|---|---|---|
 | **Wit/Goud** | hoogste waarde wint, gelijk = niets | goud wint; paars wint van wit (effect) | wit: ontweken; goud wint | wit/goud wint |
@@ -51,7 +51,7 @@ Beide figuren draaien hun schijf (96 vakken). Vergelijking (`resolve`):
 Slechts één "speciale" status tegelijk.
 
 ## Kaarten (21)
-Genezing, Herrijzenis, Wachtbreuk, Tweede Kans, Verblinding, Scherpschutter, Krachtstoot, Schildwacht, Voorrang, Vervloeking, Laatste Adem, Terugroepen, Stellingwissel, Sprong, Sluiermantel, Verworp, Doelwacht, Wisselplaats, Hergebruik, Zomerstroom, Tegenaanval. Kosten en teksten: `PLATES` in `src/engine.js`.
+Genezing, Herrijzenis, Wachtbreuk, Tweede Kans, Verblinding, Scherpschutter, Krachtstoot, Schildwacht, Voorrang, Vervloeking, Laatste Adem, Terugroepen, Stellingwissel, Sprong, Sluiermantel, Verworp, Doelwacht, Wisselplaats, Hergebruik, Zomerstroom, Tegenaanval. Kosten en teksten: `PLATES` in `src/engine/03-kaarten.js`.
 
 ## Abilities
 19 abilities in de engine (`ABILITIES`), waarvan 18 in de dex gebruikt worden: `raise` (Zielenoproep) heeft geen enkele figuur. 105 figuren hebben geen ability. Meest gebruikt: fly (8), stalk (5), enchant (5), blessing (4), undying (4). Beschrijvingen: `abilityDesc()`.

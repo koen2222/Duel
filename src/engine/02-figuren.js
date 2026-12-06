@@ -1,8 +1,5 @@
-const W=(n,v,name,effect)=>Array.from({length:n},()=>({k:'white',v,name,effect}));
-const G=(n,v,name,effect)=>Array.from({length:n},()=>({k:'gold',v,name,effect}));
-const B=(n,name)=>Array.from({length:n},()=>({k:'blue',name}));
-const R=n=>Array.from({length:n},()=>({k:'red'}));
-const P=(n,effect,stars,name)=>Array.from({length:n},()=>({k:'purple',stars,effect,name}));
+// Figuren uit de dex. De schijven zelf (vakken, volgorde, 96 vakken) bouwt
+// src/regels/schijf.js; hier staan de tabellen die de rest van de engine gebruikt.
 let UNIT_DEFS = {};
 let DISK_LAYOUT = {};
 let UNIT_ART = {};
@@ -19,70 +16,12 @@ const OLD_KEY_MAP = {
   boar:'p147', lupine:'p148', wyrmling:'p149'
 };
 
-function buildSlotsFromDex(e) {
-  if (e.segments && e.segments.length) {
-    const out = [];
-    for (const s of e.segments) {
-      const n = s.n | 0;
-      if (s.k === 'white') out.push(...W(n, s.v, s.name, s.effect));
-      else if (s.k === 'gold') out.push(...G(n, s.v, s.name, s.effect));
-      else if (s.k === 'purple') out.push(...P(n, s.effect, s.stars, s.name));
-      else if (s.k === 'blue') out.push(...B(n, s.name));
-      else if (s.k === 'red') out.push(...R(n));
-    }
-    return out;
-  }
-  const out = [];
-  for (const w of (e.w || [])) out.push(...W(w.n, w.v, w.name, w.effect));
-  for (const g of (e.g || [])) out.push(...G(g.n, g.v, g.name, g.effect));
-  for (const p of (e.p || [])) out.push(...P(p.n, p.effect, p.stars, p.name));
-  if (e.b) out.push(...B(e.b));
-  if (e.r) out.push(...R(e.r));
-  return out;
-}
-
-// Zet de platte slot-lijst in de vaste schijf-volgorde uit de dex (bv. "G3 W3 R2 W2 P3 R1 B2").
-function arrangeSlots(slots, layout) {
-  if (!layout || !slots || !slots.length) return null;
-  const pool = { white: [], gold: [], purple: [], blue: [], red: [] };
-  for (const s of slots) { if (pool[s.k]) pool[s.k].push(s); }
-  const map = { W: 'white', G: 'gold', P: 'purple', B: 'blue', R: 'red' };
-  const out = [];
-  for (const part of String(layout).trim().split(/\s+/)) {
-    const kind = map[part[0]];
-    const n = parseInt(part.slice(1), 10);
-    if (!kind || !n) continue;
-    out.push(...pool[kind].splice(0, n));
-  }
-  for (const k of ['gold', 'white', 'red', 'purple', 'blue']) out.push(...pool[k]);
-  return out.length === slots.length ? out : null;
-}
-
 function applyDex(dex) {
-  UNIT_DEFS = {}; DISK_LAYOUT = {}; UNIT_ART = {}; UNIT_ABILITY = {}; RARITY = {}; EVOLUTIE = {};
-  if (!Array.isArray(dex) || dex.length < 18) return false;
-  for (const e of dex) {
-    const id = e.id;
-    UNIT_DEFS[id] = { name:e.name, nameEn:e.nameEn || e.name, fac:e.fac, mp:e.mp, num:e.num, legend:!!e.legend, slots: buildSlotsFromDex(e), fromSegments: !!(e.segments && e.segments.length) };
-    RARITY[id] = e.rar || 'C';
-    if (e.evo) EVOLUTIE[id] = e.evo;
-    if (e.art) UNIT_ART[id] = e.art;
-    if (e.ability) UNIT_ABILITY[id] = e.ability;
-    if (e.layout) DISK_LAYOUT[id] = e.layout;
-  }
-  for (const [k, def] of Object.entries(UNIT_DEFS)) {
-    if (!def.fromSegments) {
-      const a = DISK_LAYOUT[k] && arrangeSlots(def.slots, DISK_LAYOUT[k]);
-      if (a) def.slots = a;
-    }
-    if (def.slots.length === 16) {
-      const exp = [];
-      for (const s of def.slots) for (let i = 0; i < 6; i++) exp.push({ ...s });
-      def.slots = exp;
-    }
-    if (def.slots.length !== 96) console.warn('Rondel: schijf van', k, 'heeft', def.slots.length, 'vakken');
-  }
-  for (const [k, ab] of Object.entries(UNIT_ABILITY)) UNIT_DEFS[k].ability = ab;
+  const d = Regels.laadDex(dex);
+  ({ UNIT_DEFS, DISK_LAYOUT, UNIT_ART, UNIT_ABILITY, RARITY, EVOLUTIE } =
+    d || { UNIT_DEFS: {}, DISK_LAYOUT: {}, UNIT_ART: {}, UNIT_ABILITY: {}, RARITY: {}, EVOLUTIE: {} });
+  if (!d) return false;
+  for (const [k, n] of d.waarschuwingen) console.warn('Rondel: schijf van', k, 'heeft', n, 'vakken');
   return true;
 }
 

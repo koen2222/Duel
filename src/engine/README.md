@@ -6,14 +6,19 @@ onderdeel, zodat je niet steeds een bestand van 5000+ regels hoeft te openen.
 het geheel uit als één `<script>`. Voor Node-scripts doet `tools/engine.mjs`
 (`leesEngine()`) precies hetzelfde.
 
-Bij het opsplitsen (#3) is niets aan de code veranderd: de delen samen zijn teken
+Bij het opsplitsen (#3) is niets aan de code veranderd: de delen samen waren teken
 voor teken gelijk aan het oude `src/engine.js`.
+
+Sinds #9 verhuizen de spelregels stap voor stap naar **`src/regels/`** (ES-modules
+zonder DOM, met unit-tests). De engine gebruikt ze via `Regels` (zie `00-begin.js`)
+en houdt dunne doorgeefluiken met de oude namen, zoals
+`function resolve(a, d) { return Regels.resolve(a, d); }`.
 
 | Deel | Inhoud |
 |---|---|
-| `00-begin.js` | opent het script: draait de engine al, dan alleen `__rondelBoot()`; anders begint hier het blok dat `22-einde.js` sluit |
-| `01-bord.js` | het bord: 28 punten (`NODES`), lijnen (`ROUTES`), buren (`ADJ`) |
-| `02-figuren.js` | schijfvakken (`W`, `G`, `B`, `R`, `P`), figuren uit de dex (`applyDex`, `UNIT_DEFS`), abilities |
+| `00-begin.js` | opent het script: draait de engine al, dan alleen `__rondelBoot()`; anders begint hier het blok dat `22-einde.js` sluit. Zet `Regels` klaar (`window.SchijfduelRegels`) |
+| `01-bord.js` | het bord uit `src/regels/bord.js` (`NODES`, `ROUTES`, `ADJ`) en wat het tekenen erbij nodig heeft |
+| `02-figuren.js` | figuren uit de dex (`applyDex` → `Regels.laadDex`, `UNIT_DEFS`), abilities |
 | `03-kaarten.js` | de kaarten (`PLATES`), het budget van 8 punten, kaarticonen |
 | `04-evolutie-winkel.js` | evoluties (`EVOLUTIE`, ketens, bonus), prijzen, boosterkist (`rollBooster`) |
 | `05-profiel.js` | instellingen en profiel: laden en opslaan (`schijfduel_profile`), `S(key)` |
@@ -30,7 +35,7 @@ voor teken gelijk aan het oude `src/engine.js`.
 | `16-kaartanimatie.js` | een kaart spelen (`usePlate`), inslagen en kraters op het bord |
 | `17-inzet-invoer.js` | inzetpoort en effecten, `renderAll()`, tikken op het bord en op figuren, lopen (`moveUnit`) |
 | `18-zetten-beurt.js` | figuurinfo, MP (`effMP`), inzetten, `legalMoves()`, `standplaatsVoor()`, omsingelen, `endTurn()` |
-| `19-gevecht.js` | de schijven tekenen, `spin()`, statuseffecten, `runCombat()`, `resolve()`, level up |
+| `19-gevecht.js` | de schijven tekenen, `spin()`, `runCombat()`, level up; `applyStatus()`, `resolve()` en `levelSlotBoost()` geven door aan `src/regels/schijf.js` |
 | `20-evolutie-knoppen.js` | evolueren tijdens een potje, `toast()`, knoppen koppelen, pauzemenu |
 | `21-ai.js` | de computertegenstander: niveaus (`AI_LEVELS`), inschatting van gevechten, `aiTurn()` |
 | `22-einde.js` | start het spel (`loadProfile()`, `newGame()`), de testhaak `window.__rondelQA`, de service worker; sluit het blok uit `00-begin.js` |
@@ -39,5 +44,5 @@ voor teken gelijk aan het oude `src/engine.js`.
 - De delen zijn **geen losse modules**: alles wat in het ene deel staat, is in de andere te gebruiken. Een deel is op zich dus ook geen geldige JS (`00-begin.js` opent een blok dat `22-einde.js` sluit).
 - Zet nieuwe code in het deel waar hij bij hoort. Een **functie** mag in elk deel staan, want alle functies bestaan al voordat er code draait. Een **`const`/`let`** of code die meteen draait (bijv. `applyDex(...)`, `addEventListener(...)`) moet ná alles staan wat hij gebruikt.
 - Een nieuw deel? Kies een naam die op de goede plek sorteert, bijv. `13a-....js` komt na `13-tekenen.js`. Geen andere bestanden met `.js` in deze map zetten: die worden meegeplakt.
-- De volgorde en de tekst van de delen bepalen samen de versie-hash voor online spelen: beide spelers moeten exact dezelfde engine draaien.
-- Echte modules met pure regels (los van het scherm) komen met #9.
+- De tekst van de delen (in deze volgorde), van `src/regels/` en van de dex bepalen samen de versie-hash voor online spelen: beide spelers moeten exact hetzelfde spel draaien.
+- Een regel die je losmaakt van het scherm, verhuist naar `src/regels/` (met een test in `test/regels/`); laat hier dan een doorgeefluik met de oude naam staan.

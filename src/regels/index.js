@@ -1,0 +1,5 @@
+// De spelregels van Schijfduel als losse modules, zonder DOM (zie README.md).
+// src/main.js zet dit object op window.SchijfduelRegels; de engine gebruikt het
+// als `Regels` (src/engine/00-begin.js).
+export * from './bord.js';
+export * from './schijf.js';

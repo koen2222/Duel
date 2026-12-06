@@ -5,7 +5,7 @@
 ## 1. Opbouw van de build
 
 ### Vite-build (vanaf #2)
-- Bron in `src/`: `index.html` (pagina), `main.js` (startpunt), `engine/` (de engine in delen), `screens.html`, `dex.json`, `styles.css`. Instellingen in `vite.config.js`.
+- Bron in `src/`: `index.html` (pagina), `main.js` (startpunt), `engine/` (de engine in delen), `regels/` (spelregels als ES-modules zonder DOM, #9), `screens.html`, `dex.json`, `styles.css`. Instellingen in `vite.config.js`.
 - `npm run build` → `dist/`. De plugin `schijfduel-schermen` zet `screens.html` in de HTML (`<!-- SCHERMEN -->`). Alles in `public/` gaat ongewijzigd mee naar `dist/` en wordt tijdens `npm run dev` geserveerd:
   - `art/` — figuurplaatjes (pad per figuur in de dex, veld `art`) en `home-lobby.jpg` (achtergrond van het menu, vanuit `styles.css`).
   - `sw.js` — minimale service worker zonder cache (wist oude caches, neemt direct over).
@@ -14,7 +14,8 @@
   Verwijs in `src/` naar deze bestanden met een `/` vooraan (`/favicon.svg`, `url(/art/home-lobby.jpg)`); Vite zet daar bij het bouwen `/Duel/` voor. De engine en de dex gebruiken relatieve paden (`art/p010.png`, `sw.js`); die werken omdat de pagina zelf op `/Duel/` staat.
 - `main.js` doet wat de React-schil deed: CSS laden, `window.RONDEL_DEX = dex`, en de delen uit `engine/` (als `?raw`-tekst, op volgorde van bestandsnaam aan elkaar geplakt) uitvoeren in een `<script id="rondel-engine-script">`. Geen React, TanStack of Grok-scripts meer.
 - JS en CSS krijgen een hash in hun naam; bestanden uit `public/` niet (een gewijzigd plaatje kan tot ~10 min in de cache van GitHub Pages blijven).
-- `.github/workflows/pages.yml` bouwt en draait `test/smoke.mjs` en `test/online.mjs` op `dist/` bij elke PR en elke push naar `main`, en publiceert `dist/` op Pages vanaf `main`.
+- `src/regels/` bevat de regels die al los van het scherm staan: het bord (`bord.js`) en de schijf (`schijf.js`: vakken uit de dex, statussen, Verwarring, `resolve`, level-up). `main.js` zet ze op `window.SchijfduelRegels`; de engine gebruikt ze als `Regels` en houdt doorgeefluiken met de oude namen. Tests: `npm test` (`test/regels/`).
+- `.github/workflows/pages.yml` draait de regeltests, bouwt, en draait `test/smoke.mjs` en `test/online.mjs` op `dist/` bij elke PR en elke push naar `main`, en publiceert `dist/` op Pages vanaf `main`.
 
 ### Oude Grok-build (verwijderd in #24)
 Tot de overstap naar GitHub Actions stond in de root de build uit Grok app builder: `index.html` (TanStack Start, React, SSR) met `assets/index-*.js` (React-runtime), `assets/routes-*.js` en `assets/styles-*.css`, plus `tools/rehash.py` voor de versiehashes. De route-component in `routes-*.js` bevatte drie grote literals: de HTML van alle schermen (nu `src/screens.html`), de volledige engine als tekst (nu `src/engine/`) en de dex (nu `src/dex.json`). In een `useLayoutEffect` zette hij `window.RONDEL_DEX`, vulde `#rondel-root` en voegde een `<script id="rondel-engine-script">` met de engine toe; `src/main.js` doet nu hetzelfde. React was dus alleen een schil: **het spel zelf is één vanilla-JS-script** dat de DOM en een SVG-bord direct aanstuurt. Versiemarker: `schijfduel-bgm-1` (`__RONDEL_ENGINE_VER`). De oude bestanden staan nog in de git-geschiedenis.

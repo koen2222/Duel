@@ -30,6 +30,8 @@ jobs:
             package-lock.json
             test/package-lock.json
       - run: npm ci
+      - name: Regeltests (src/regels/)
+        run: npm test
       - run: npm run build
       - name: Rooktest op de build
         working-directory: test

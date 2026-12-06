@@ -204,51 +204,9 @@ function scheduleSpinTicks(dur, fullRots) {
   spinTickTimers.push(...timers);
 }
 
-function applyStatus(slots, st, u) {
-  let r = slots.map(s => ({...s}));
-  const SPECIAL = ['poison','badlypoison','burn','paralysis','confusion','sleep','frozen','curse'];
-  // Verlamming: de KLEINSTE aanval (minste vakken, niet-rood) wordt Miss.
-  if (st.includes('paralysis')) {
-    const groups = [];
-    let i = 0;
-    while (i < r.length) {
-      const s = r[i];
-      if (s.k === 'red') { i++; continue; }
-      let j = i + 1;
-      while (j < r.length && r[j].k === s.k && r[j].name === s.name && r[j].v === s.v && r[j].effect === s.effect) j++;
-      groups.push({ i, n: j - i });
-      i = j;
-    }
-    if (groups.length) {
-      const g = groups.reduce((a, b) => b.n < a.n ? b : a);
-      for (let k = g.i; k < g.i + g.n; k++) r[k] = { k: 'red' };
-    }
-  }
-  // Brand: witte/gouden aanvallen van 10 of minder worden Miss, en -10 schade
-  if (st.includes('burn')) {
-    for (let i = 0; i < r.length; i++) {
-      if ((r[i].k === 'white' || r[i].k === 'gold') && (r[i].v || 0) <= 10) r[i] = { k: 'red' };
-    }
-  }
-  let mod = 0;
-  if (st.includes('poison')) mod -= 20;
-  if (st.includes('badlypoison')) mod -= 40;
-  if (st.includes('burn')) mod -= 10;
-  if (u && abilityOf(u) === 'guts' && st.some(s => SPECIAL.includes(s))) mod += 50;
-  if (mod) for (let s of r) if (s.k === 'white' || s.k === 'gold') s.v = Math.max(0, (s.v || 0) + mod);
-  return r;
-}
-
-function nextAttackIndex(slots, idx) {
-  const n = slots.length;
-  if (!n) return 0;
-  const cur = slots[idx];
-  const same = (s) => s && cur && s.k === cur.k && s.name === cur.name && s.v === cur.v && s.effect === cur.effect;
-  let i = idx;
-  let guard = 0;
-  while (same(slots[i % n]) && guard < n) { i++; guard++; }
-  return i % n;
-}
+// Statussen op de schijf en Verwarring: src/regels/schijf.js.
+function applyStatus(slots, st, u) { return Regels.applyStatus(slots, st, abilityOf(u)); }
+function nextAttackIndex(slots, idx) { return Regels.nextAttackIndex(slots, idx); }
 
 function noEffectReason(a, d) {
   if (a.k==='red' && d.k==='red') return tr('Beide Miss', 'Both Miss'); if (a.k==='blue' && d.k==='blue') return tr('Beide ontwijken', 'Both dodge');
@@ -541,71 +499,9 @@ async function runCombat(att, def) {
   afterAction();
 }
 
-function purpleOutcome(effect, onDef) {
-  const o = { attKO:false, defKO:false, statusOnAtt:null, statusOnDef:null, attBench:false, defBench:false };
-  const hitKO = () => { if (onDef) o.defKO = true; else o.attKO = true; };
-  const hitBench = () => { if (onDef) o.defBench = true; else o.attBench = true; };
-  const hitSt = (st) => { if (onDef) o.statusOnDef = st; else o.statusOnAtt = st; };
-  if (effect === 'knockout') hitKO();
-  else if (effect === 'bench' || effect === 'benchwait') { hitBench(); if (effect === 'benchwait') hitSt('wait'); }
-  else hitSt(effect || 'confusion');
-  return o;
-}
-
-function whiteWinEffect(slot, onDef, o) {
-  if (slot.effect === 'bench' || slot.effect === 'benchwait') {
-    if (onDef) o.defBench = true; else o.attBench = true;
-    if (slot.effect === 'benchwait') { if (onDef) o.statusOnDef = 'wait'; else o.statusOnAtt = 'wait'; }
-    return;
-  }
-  if (onDef) o.defKO = true; else o.attKO = true;
-}
-
-function resolve(a, d) {
-  const o = { attKO:false, defKO:false, statusOnAtt:null, statusOnDef:null, attBench:false, defBench:false }; const A = a.k, D = d.k;
-  if (A==='red' && D==='red') return o; if (A==='blue' && D==='blue') return o; if (A==='red' && D==='blue') return o; if (D==='red' && A==='blue') return o;
-  // Splash / 0-schade: vs Miss gebeurt er niets
-  if (A==='red' && (D==='white' || D==='gold')) {
-    if ((d.v || 0) <= 0 && !d.effect) return o;
-    whiteWinEffect(d, false, o); return o;
-  }
-  if (D==='red' && (A==='white' || A==='gold')) {
-    if ((a.v || 0) <= 0 && !a.effect) return o;
-    whiteWinEffect(a, true, o); return o;
-  }
-  if (A==='red' && D==='purple') return purpleOutcome(d.effect, false);
-  if (D==='red' && A==='purple') return purpleOutcome(a.effect, true);
-  if (A==='blue' && (D==='white' || D==='purple')) return o; if (D==='blue' && (A==='white' || A==='purple')) return o;
-  if (A==='blue' && D==='gold') { o.attKO = true; return o; } if (D==='blue' && A==='gold') { o.defKO = true; return o; }
-  if (A==='gold' && D==='purple') { o.defKO = true; return o; } if (D==='gold' && A==='purple') { o.attKO = true; return o; }
-  if (A==='purple' && D==='white') return purpleOutcome(a.effect, true);
-  if (D==='purple' && A==='white') return purpleOutcome(d.effect, false);
-  if (A==='purple' && D==='purple') {
-    const aS = a.stars||1, dS = d.stars||1;
-    if (aS > dS) return purpleOutcome(a.effect, true);
-    if (dS > aS) return purpleOutcome(d.effect, false);
-    return o;
-  }
-  if ((A==='white'||A==='gold') && (D==='white'||D==='gold')) {
-    const aV = a.v||0, dV = d.v||0;
-    if (aV > dV) whiteWinEffect(a, true, o);
-    else if (dV > aV) whiteWinEffect(d, false, o);
-  }
-  return o;
-}
-
-function levelSlotBoost(u, n = 8) {
-  for (let k = 0; k < n; k++) {
-    const ri = u.slots.findIndex(s => s.k === 'red'); if (ri < 0) return;
-    let bestIdx = -1, bestV = -1;
-    for (let i = 0; i < u.slots.length; i++) { const s = u.slots[i]; if ((s.k==='white' || s.k==='gold') && s.v > bestV) { bestV = s.v; bestIdx = i; } }
-    if (bestIdx < 0) return;
-    const copy = {...u.slots[bestIdx]};
-    u.slots.splice(ri, 1);
-    const insertAt = u.slots.findIndex(s => s.k === copy.k && s.v === copy.v && s.name === copy.name);
-    u.slots.splice(insertAt >= 0 ? insertAt : 0, 0, copy);
-  }
-}
+// De uitkomst van een botsing en level-up van de schijf: src/regels/schijf.js.
+function resolve(a, d) { return Regels.resolve(a, d); }
+function levelSlotBoost(u, n = 8) { Regels.levelSlotBoost(u.slots, n); }
 
 function levelUp(u) {
   if (u.level >= 4) return; u.level++;
