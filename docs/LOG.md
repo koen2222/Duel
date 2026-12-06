@@ -10,12 +10,25 @@ Nieuwste bovenaan. Formaat: datum — wie — wat.
   - `doDeploy` en `onDeployComplete` zijn weg, en de computer heeft geen eigen kopie meer van inzetten en lopen.
   - `endTurn`, `koUnit`, `markWait` en de toestand van `endMatch` gaan via dezelfde regels.
   - Gevechten en kaarten lopen nog via de oude weg (stap 4).
-- Nieuw: `test/opnemen.mjs` neemt potjes op uit de echte engine. `test/regels/acties.test.mjs` speelt 3 opgenomen potjes na. Daarnaast 10 tests voor zeldzame gevallen (omsingelen, Bergvast, Afschudden, gif na P.C., lockout).
+  - Aanvallen na een stap (#33, kwam tegelijk binnen) zit nu ook in de regels. Een stap met MP over en een vijand binnen bereik geeft `naZet`; de nieuwe actie `{ t: 'klaar' }` maakt de zet af. De computer gebruikt `meteenKlaar`, zoals hij al deed.
+- Nieuw: `test/opnemen.mjs` neemt potjes op uit de echte engine. `test/regels/acties.test.mjs` speelt 3 opgenomen potjes na. Daarnaast 13 tests voor zeldzame gevallen (omsingelen, Bergvast, Afschudden, gif na P.C., lockout, aanvallen na een stap).
 - Gecontroleerd dat het spel niet verandert:
-  - 10 hotseat-potjes en 5 solo-potjes tegen de computer, met hetzelfde zaad gespeeld in de oude en de nieuwe build, gaven byte voor byte dezelfde opname. Dat zijn alle zetten, gevechten en evoluties.
-  - De pure regels spelen 429 opgenomen zetten exact na.
+  - 10 hotseat-potjes en 5 solo-potjes tegen de computer, met hetzelfde zaad gespeeld in main (met #33) en in deze build, gaven byte voor byte dezelfde opname. Dat zijn alle zetten, gevechten, evoluties en aanvallen na een stap.
+  - De pure regels spelen 512 opgenomen zetten exact na.
   - Rooktest en online-test zijn geslaagd.
 - Gevonden tijdens het opnemen: de keuze van de opnemer om wel of niet te evolueren was niet vast. Dat is opgelost: hetzelfde zaad geeft nu altijd hetzelfde potje.
+
+## 2026-12-06 — Claude — hotseat, kaarten openvouwen, aanvallen na een stap
+Op verzoek van Koen, na een potje hotseat met een vriend.
+- **Tegenstander bekijken**: een figuur van de tegenstander aan de zijlijn aantikken opent nu de figuurinfo (gaf alleen "Dit is niet jouw figuur"). In hotseat opent de kaartstapel van de tegenstander (linksboven) zijn kaarten om te bekijken; solo en online blijven die dicht.
+- **Kaarten vouwen open**: een tik op een kaart speelde hem meteen, en bij een volle hand raakte je vaak de buurkaart. Nu vouwt de kaart open tot een grote speelkaart (eigen ontwerp: soortbalk met kleur per soort, kosten, naam, afbeelding, effect, doelwit, "Beurt voorbij"). Je bladert door de hand (pijlen, vegen of de kaartjes eronder), ziet ook je gebruikte kaarten, en kiest dan "Speel kaart" of "Terug". Nieuw deel `src/engine/15a-kaartviewer.js`; de kleine kaarten op tafel kregen dezelfde soortbalk en kosten. Tegenaanval had geen icoon; nu wel.
+- **Aanvallen na een stap**: loop je naar een leeg punt en heb je nog MP over, dan blijft je figuur geselecteerd en mag je met de rest nog aanvallen (`state.naZet`). Stoppen: eigen figuur aantikken of de knop "Niet aanvallen". Het bereik is hetzelfde als voorheen in één keer; kaart spelen en inzetten kan in die tussenstap niet.
+- **Rood vizier**: vijanden die je met de gekozen figuur (nog) kunt aanvallen krijgen een rode ring en hoekhaken.
+- De regel staat in `src/regels/zetten.js` (`aanvalsDoelen`; `legalMoves` en `standplaatsVoor` kregen een optioneel MP-budget), met twee nieuwe tests. Eén test controleert voor alle paren punten dat aanvallen na een stap nooit méér bereik geeft dan in één keer lopen en vechten.
+- Online: nieuw bericht `{ t: 'klaar' }`; `test/online.mjs` zet nu soms eerst een stap naast een vijand, zodat ook "aanvallen na stap" en "klaar" over de lijn getest worden.
+- Uitleg (NL en EN) en `docs/REGELS.md` bijgewerkt.
+- Getest: `npm test`, build, rooktest, online-test (borden steeds gelijk, ook na "klaar" en "aanval na stap"), en met echte tikken in hotseat: stap → rood vizier → aanval, kaart openvouwen/bladeren/spelen, stapel tegenstander, zijlijn tegenstander.
+- Open vraag voor Koen: mag je ook meteen aanvallen na het **inzetten** (als je na het inzetten nog MP over hebt)? Nu niet; inzetten loopt alleen door naar lege punten.
 
 ## 2026-12-06 — Claude — regels los van het scherm, stap 2 (#9)
 - Stap 1 (PR #31) samengevoegd en live gecontroleerd: geen fouten, rooktest op de live site geslaagd.
@@ -102,6 +115,7 @@ Nieuwste bovenaan. Formaat: datum — wie — wat.
 - Docs toegevoegd: ARCHITECTUUR, REGELS, ROADMAP, ONLINE; AGENTS.md/CLAUDE.md; issues per roadmaptaak.
 
 ### Open vragen voor Koen
+- Aanvallen direct na het inzetten (met de MP die na het inzetten over is): ja of nee? (2026-12-06)
 - Kun je het project exporteren uit de Grok app builder? (ter controle van `src/`)
 - Onlinemodus: eigen collectie of vaste teams? Cloudflare-account of eerst P2P?
 - Kloppen de regels in `docs/REGELS.md` met wat je wilt?

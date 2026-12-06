@@ -11,13 +11,19 @@
 //
 // Acties (dezelfde vorm als de online-berichten):
 //   { t: 'inzet', uid, punt }   figuur van de zijlijn inzetten (en meteen doorlopen)
-//   { t: 'zet', uid, punt }     lopen naar een leeg punt of het vijandelijke doel
+//   { t: 'zet', uid, punt }     lopen naar een leeg punt of het vijandelijke doel. Heb je
+//                               daarna nog MP over en een vijand binnen bereik, dan
+//                               mag je nog aanvallen (state.naZet); met meteenKlaar:
+//                               true (de computer) is de zet meteen af
+//   { t: 'klaar', uid }         na zo'n stap toch niet aanvallen: de zet is af
 //   { t: 'einde' }              beurt beëindigen
 // Aanvallen en kaarten volgen in een volgende stap van #9.
 //
 // Events:
 //   { e: 'inzet', uid, entry }          figuur komt op een startpunt
 //   { e: 'loop', uid, pad, naar }       figuur loopt naar `naar` (pad: voor de animatie; kan null zijn)
+//   { e: 'naZet', uid, mp }             na de stap mag deze figuur met nog `mp` MP aanvallen
+//   { e: 'naZetKlaar' }                 die keuze is voorbij
 //   { e: 'aura', uid, soort, geraakt }  ability bij inzet ('blessing', 'raise'); geraakt = uids die er iets aan hadden
 //   { e: 'status', uid, status }        nieuwe statuslijst van een figuur
 //   { e: 'actieGedaan' }                de zet van deze beurt is gedaan
@@ -25,7 +31,7 @@
 //   { e: 'beurtWissel' }                de beurt gaat naar de ander (Slaap, Wacht, P.C. → zijlijn, …)
 //   { e: 'einde', winnaar, soort }      potje voorbij ('goal', 'lockout', …)
 import { NODES, ADJ } from './bord.js';
-import { abilityOf, canPhase, unitAt, bfs, deployTargets, legalMoves, isOmsingeld, hasAnyAction } from './zetten.js';
+import { abilityOf, canPhase, unitAt, bfs, effMP, deployTargets, legalMoves, aanvalsDoelen, isOmsingeld, hasAnyAction } from './zetten.js';
 
 const ander = (p) => (p === 'p1' ? 'p2' : 'p1');
 
@@ -44,6 +50,12 @@ export function pasToe(staat, defs, ev) {
       break;
     case 'loop':
       u.node = ev.naar;
+      break;
+    case 'naZet':
+      staat.naZet = { uid: ev.uid, mp: ev.mp };
+      break;
+    case 'naZetKlaar':
+      staat.naZet = null;
       break;
     case 'aura':
       break;   // alleen voor het scherm; de gevolgen staan in de 'status'-events
@@ -73,7 +85,7 @@ export function pasToe(staat, defs, ev) {
       }
       staat.turn = ander(ending);
       staat.turnN = turnN + 1;
-      staat.actionsLeft = 1;
+      staat.actionsLeft = 1; staat.naZet = null;
       staat.plateUsed = false; staat.pendingPlate = null; staat.mpBonus = {}; staat.warcry = { p1: false, p2: false };
       for (const f of Object.values(staat.units)) f.fx = {};   // kaart-effecten gelden 'deze beurt'
       // Afschudden: wis statussen aan het begin van jouw beurt
@@ -117,6 +129,7 @@ function naActie(v, defs) {
 
 function inzet(v, defs, { uid, punt }) {
   const w = v.w, u = w.units[uid];
+  if (w.naZet) fout(`inzet ${uid}: eerst aanvallen of stoppen na de stap`);
   if (!u || u.owner !== w.turn || !w.bench[u.owner].includes(uid) || u.status.includes('wait') || w.actionsLeft <= 0) fout(`inzet ${uid}`);
   if (!deployTargets(w, defs, u).has(punt)) fout(`inzet ${uid} → ${punt}`);
   // Het startpunt: het gekozen punt zelf, of het vrije startpunt met het kortste pad erheen.
@@ -152,15 +165,31 @@ function inzet(v, defs, { uid, punt }) {
   naActie(v, defs);
 }
 
-function zet(v, defs, { uid, punt }) {
+function zet(v, defs, { uid, punt, meteenKlaar }) {
   const w = v.w, u = w.units[uid];
   if (!u || u.owner !== w.turn || !u.node || w.actionsLeft <= 0) fout(`zet ${uid}`);
+  if (w.naZet) fout(`zet ${uid}: na een stap kan alleen nog een aanval (volgt in een volgende stap) of 'klaar'`);
   if (!legalMoves(w, defs, u).has(punt)) fout(`zet ${uid} → ${punt}`);
   const o = unitAt(w, punt);
   if (o && o.owner !== u.owner) fout(`aanval ${uid} → ${punt} (aanvallen volgt in een volgende stap)`);
-  v.doe({ e: 'loop', uid, pad: bfs(w, u.node, punt, canPhase(defs, u)), naar: punt });
+  // Wat kost de stap, en wat blijft er over? (MP van vóór de stap)
+  const budget = effMP(w, defs, u);
+  const pad = bfs(w, u.node, punt, canPhase(defs, u));
+  const stappen = pad ? pad.length - 1 : budget;
+  v.doe({ e: 'loop', uid, pad, naar: punt });
   const n = NODES[punt];
   if (n.type === 'goal' && n.owner !== u.owner) { v.doe({ e: 'einde', winnaar: u.owner, soort: 'goal' }); return; }
+  // Aanvallen na een stap: met de rest van je MP mag je nog een vijand aanvallen.
+  // Het bereik is precies wat je in één keer ook had gehaald (zie aanvalsDoelen).
+  const over = budget - stappen;
+  if (!meteenKlaar && over > 0 && aanvalsDoelen(w, defs, u, over).size) { v.doe({ e: 'naZet', uid, mp: over }); return; }
+  naActie(v, defs);
+}
+
+// Na een stap toch niet aanvallen: de zet is af.
+function klaar(v, defs, { uid }) {
+  if (!v.w.naZet || v.w.naZet.uid !== uid) fout(`klaar ${uid}: geen stap om af te maken`);
+  v.doe({ e: 'naZetKlaar' });
   naActie(v, defs);
 }
 
@@ -181,6 +210,7 @@ export function beslis(staat, defs, actie) {
   if (v.w.over && actie.t !== 'einde') fout('het potje is voorbij');
   if (actie.t === 'inzet') inzet(v, defs, actie);
   else if (actie.t === 'zet') zet(v, defs, actie);
+  else if (actie.t === 'klaar') klaar(v, defs, actie);
   else if (actie.t === 'einde') einde(v, defs);
   else fout(`onbekende actie ${actie.t}`);
   return v.events;

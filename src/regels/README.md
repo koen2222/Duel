@@ -8,8 +8,8 @@ AI en online, en later een scheidsrechter-server (`docs/ONLINE.md`, optie C).
 |---|---|
 | `bord.js` | het bord: 28 punten (`NODES`), lijnen (`ROUTES`), buren (`ADJ`) |
 | `schijf.js` | vakken uit de dex (`laadDex`), statussen op de schijf (`applyStatus`), Verwarring (`nextAttackIndex`), de uitkomst van een botsing (`resolve`), level-up (`levelSlotBoost`) |
-| `zetten.js` | MP (`effMP`), inzetten (`deployTargets`), lopen en aanvallen (`legalMoves`, `standplaatsVoor`), kortste pad (`bfs`), omsingelen (`isOmsingeld`, `wouldSurround`), lockout (`hasAnyAction`) — met de staat en de figuurdata (`defs`) als parameter |
-| `acties.js` | zetten uitvoeren: `beslis(staat, defs, actie)` geeft een lijst gebeurtenissen (`inzet`, `loop`, `aura`, `status`, `actieGedaan`, `ko`, `beurtWissel`, `einde`), `pasToe` past er één toe, `applyAction` doet beide. Nu voor inzetten, lopen en einde beurt; aanvallen en kaarten volgen |
+| `zetten.js` | MP (`effMP`), inzetten (`deployTargets`), lopen en aanvallen (`legalMoves`, `standplaatsVoor`, beide met een optioneel MP-budget), aanvallen na een stap (`aanvalsDoelen`), kortste pad (`bfs`), omsingelen (`isOmsingeld`, `wouldSurround`), lockout (`hasAnyAction`) — met de staat en de figuurdata (`defs`) als parameter |
+| `acties.js` | zetten uitvoeren: `beslis(staat, defs, actie)` geeft een lijst gebeurtenissen (`inzet`, `loop`, `naZet`, `naZetKlaar`, `aura`, `status`, `actieGedaan`, `ko`, `beurtWissel`, `einde`), `pasToe` past er één toe, `applyAction` doet beide. Nu voor inzetten, lopen (met aanvallen na een stap) en einde beurt; gevechten en kaarten volgen |
 | `index.js` | zet alles bij elkaar |
 
 ## Afspraken

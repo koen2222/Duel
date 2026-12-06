@@ -103,3 +103,32 @@ test('aanvallen hoort nog niet bij deze stap', () => {
   const s = stand({ u1: ['een', 'p1', 'B2'], u7: ['een', 'p2', 'G1'] });
   assert.throws(() => beslis(s, defs, { t: 'zet', uid: 'u1', punt: 'G1' }), /aanvallen volgt/);
 });
+
+test('aanvallen na een stap: MP over en een vijand binnen bereik → de zet is nog niet af', () => {
+  const s = stand({ u1: ['twee', 'p1', 'B1'], u7: ['een', 'p2', 'G1'] });
+  const events = applyAction(s, defs, { t: 'zet', uid: 'u1', punt: 'B2' });
+  assert.deepEqual(soorten(events), ['loop', 'naZet']);
+  assert.deepEqual(s.naZet, { uid: 'u1', mp: 1 });
+  assert.equal(s.actionsLeft, 1, 'nog niet afgeteld');
+  assert.throws(() => beslis(s, defs, { t: 'zet', uid: 'u1', punt: 'B1' }), /ongeldige zet/, 'alleen nog aanvallen of klaar');
+  // Toch niet aanvallen: dan is de zet af (en volgen omsingelen en lockout zoals altijd)
+  assert.deepEqual(soorten(applyAction(s, defs, { t: 'klaar', uid: 'u1' })), ['naZetKlaar', 'actieGedaan']);
+  assert.equal(s.naZet, null);
+  assert.equal(s.actionsLeft, 0);
+});
+
+test('aanvallen na een stap: niet als er geen MP over is, niet voor de computer (meteenKlaar)', () => {
+  const s1 = stand({ u1: ['een', 'p1', 'B1'], u7: ['een', 'p2', 'G1'] });
+  assert.deepEqual(soorten(applyAction(s1, defs, { t: 'zet', uid: 'u1', punt: 'B2' })), ['loop', 'actieGedaan']);
+  const s2 = stand({ u1: ['twee', 'p1', 'B1'], u7: ['een', 'p2', 'G1'] });
+  assert.deepEqual(soorten(applyAction(s2, defs, { t: 'zet', uid: 'u1', punt: 'B2', meteenKlaar: true })), ['loop', 'actieGedaan']);
+  assert.throws(() => beslis(s2, defs, { t: 'klaar', uid: 'u1' }), /ongeldige zet/, 'klaar zonder stap');
+});
+
+test('de beurtwissel sluit een openstaande stap af', () => {
+  const s = stand({ u1: ['twee', 'p1', 'B1'], u7: ['een', 'p2', 'G1'] });
+  applyAction(s, defs, { t: 'zet', uid: 'u1', punt: 'B2' });
+  applyAction(s, defs, { t: 'einde' });
+  assert.equal(s.naZet, null);
+  assert.equal(s.turn, 'p2');
+});

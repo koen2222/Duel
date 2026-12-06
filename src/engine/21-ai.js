@@ -232,7 +232,7 @@ function aiTurn() {
     const best = actions[pick];
     // Inzetten en lopen gaan langs dezelfde weg als bij de speler (voerUit → src/regels/acties.js)
     if (best.type === 'deploy') { state.locked = true; voerUit({ t: 'inzet', uid: best.uid, punt: best.target }); }
-    else if (best.type === 'move') { state.locked = true; voerUit({ t: 'zet', uid: best.uid, punt: best.target }); }
+    else if (best.type === 'move') { state.locked = true; voerUit({ t: 'zet', uid: best.uid, punt: best.target, meteenKlaar: true }); }   // de computer valt niet na een stap aan
     else if (best.type === 'attack') { 
         state.locked = true; const u = state.units[best.uid]; const standNode = standplaatsVoor(u, best.target);
         if (standNode) {

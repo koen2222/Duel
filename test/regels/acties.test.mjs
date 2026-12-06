@@ -21,10 +21,10 @@ test('er zijn opnames', () => assert.ok(opnames.length > 0));
 const geteld = {};
 for (const bestand of opnames) {
   const { staten, acties } = JSON.parse(fs.readFileSync(path.join(MAP, bestand), 'utf8'));
-  test(`opname ${bestand}: inzetten, lopen en einde beurt geven exact dezelfde staat`, () => {
+  test(`opname ${bestand}: inzetten, lopen, klaar en einde beurt geven exact dezelfde staat`, () => {
     let getest = 0;
     acties.forEach((actie, i) => {
-      if (actie.aanval || !['inzet', 'zet', 'einde'].includes(actie.t)) return;   // gevechten en kaarten: volgende stap
+      if (actie.aanval || !['inzet', 'zet', 'klaar', 'einde'].includes(actie.t)) return;   // gevechten en kaarten: volgende stap
       const staat = structuredClone(staten[i]);
       const events = applyAction(staat, defs, actie);
       for (const ev of events) geteld[ev.e + (ev.reden ? ':' + ev.reden : '') + (ev.soort ? ':' + ev.soort : '')] = (geteld[ev.e + (ev.reden ? ':' + ev.reden : '') + (ev.soort ? ':' + ev.soort : '')] || 0) + 1;

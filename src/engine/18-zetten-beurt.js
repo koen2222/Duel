@@ -75,7 +75,21 @@ function voerUit(actie) {
   }
   return speelAf(events).then(() => {
     if (state.over) return;
-    if (actie.t === 'zet') { state.selected = null; state.legalTargets = new Set(); }
+    const naZet = events.find(ev => ev.e === 'naZet');
+    if (naZet) {
+      // Nog niet klaar: met de rest van je MP mag je nog aanvallen (zie AANVALLEN NA EEN STAP)
+      const doelen = aanvalsDoelen(state.units[naZet.uid], naZet.mp);
+      state.legalTargets = doelen; state.locked = false;
+      if (!Online.afspelen) {
+        sfx('select');
+        toast(doelen.size === 1
+          ? tr(`Nog ${naZet.mp} MP: val de vijand met het rode vizier aan — of tik op je figuur om te stoppen`, `${naZet.mp} MP left: attack the foe with the red sight — or tap your figure to stop`)
+          : tr(`Nog ${naZet.mp} MP: kies een vijand met een rood vizier — of tik op je figuur om te stoppen`, `${naZet.mp} MP left: pick a foe with a red sight — or tap your figure to stop`));
+      }
+      renderAll();
+      return;
+    }
+    if (actie.t === 'zet' || actie.t === 'klaar') { state.selected = null; state.legalTargets = new Set(); }
     state.locked = false;
     maybeAutoEndTurn();
     renderAll();
@@ -122,7 +136,7 @@ function speelEvent(ev) {
       endMatch(ev.winnaar, ev.soort);
       return;
     default:
-      pas();   // status, actieGedaan, beurtWissel
+      pas();   // status, actieGedaan, naZet, naZetKlaar, beurtWissel
   }
 }
 
@@ -142,9 +156,36 @@ function toonKO(ev) {
   }
 }
 
-function legalMoves(u) { return Regels.legalMoves(state, UNIT_DEFS, u); }
+// `budget` (optioneel): rekenen met minder MP dan normaal — na een stap is dat
+// wat er nog over is (zie aanvalsDoelen en state.naZet).
+function legalMoves(u, budget) { return Regels.legalMoves(state, UNIT_DEFS, u, budget); }
 
-function standplaatsVoor(u, doel) { return Regels.standplaatsVoor(state, UNIT_DEFS, u, doel); }
+function standplaatsVoor(u, doel, budget) { return Regels.standplaatsVoor(state, UNIT_DEFS, u, doel, budget); }
+
+// ==========================================
+// AANVALLEN NA EEN STAP
+// Koen: "op het moment dat je beweegt moet je kunnen aanvallen", zolang je
+// nog genoeg MP hebt. Een aanval kost hier al één stap (je loopt de vijand
+// in), dus: loop je naar een leeg punt en heb je daarna nog MP over, dan blijft
+// je figuur geselecteerd en krijgt elke vijand die je met de rest nog haalt een
+// rood vizier. Tik er een aan om te vechten, of tik op je eigen figuur (of
+// "Niet aanvallen") om te stoppen. Het bereik is precies wat je in één keer
+// ook had gehaald — je kiest nu alleen zelf de route en de standplaats.
+// state.naZet = { uid, mp } zolang die keuze openstaat.
+// ==========================================
+function aanvalsDoelen(u, budget) { return Regels.aanvalsDoelen(state, UNIT_DEFS, u, budget); }
+// Wat mag deze figuur nu? Tijdens state.naZet alleen nog aanvallen met de rest.
+function doelenVan(u) {
+  return (state.naZet && state.naZet.uid === u.uid) ? aanvalsDoelen(u, state.naZet.mp) : legalMoves(u);
+}
+// Geen aanval na de stap: de zet is af.
+function naZetKlaar() {
+  if (!state.naZet || state.locked || state.over || !magHandelen()) return;
+  const uid = state.naZet.uid;
+  meldZet({ t: 'klaar', uid });
+  state.locked = true; state.selected = null; state.legalTargets = new Set();
+  voerUit({ t: 'klaar', uid });
+}
 
 function unitAt(k) { return Regels.unitAt(state, k); }
 

@@ -1,7 +1,8 @@
 // Tests voor de zetregels (src/regels/zetten.js). Draaien: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { effMP, deployTargets, legalMoves, standplaatsVoor, isOmsingeld, wouldSurround, hasAnyAction, entriesBlockedBy, canPhase } from '../../src/regels/zetten.js';
+import { effMP, deployTargets, legalMoves, standplaatsVoor, isOmsingeld, wouldSurround, hasAnyAction, entriesBlockedBy, canPhase, aanvalsDoelen, bfs } from '../../src/regels/zetten.js';
+import { NODES } from '../../src/regels/bord.js';
 
 // Kleine, verzonnen figurentabel zodat de tests niet van de dex afhangen.
 const defs = {
@@ -95,4 +96,32 @@ test('wouldSurround: wie het laatste vrije buurpunt bezet, sluit de vijand in', 
   const s = stand({ u7: ['een', 'p2', 'G1'], u1: ['een', 'p1', 'B2'], u2: ['een', 'p1', 'B4'] });
   assert.deepEqual(wouldSurround(s, s.units.u2, 'B3').map((u) => u.uid), ['u7']);
   assert.deepEqual(wouldSurround(s, s.units.u2, 'R3'), []);
+});
+
+test('Aanvallen na een stap: met de rest-MP haal je alleen nog vijanden binnen bereik (een aanval kost één stap)', () => {
+  const s = stand({ u1: ['drie', 'p1', 'L1'], u7: ['een', 'p2', 'L3'] });
+  assert.deepEqual(set(aanvalsDoelen(s, defs, s.units.u1, 2)), ['L3'], '2 MP over: één stap naar L2, dan vechten');
+  assert.deepEqual(set(aanvalsDoelen(s, defs, s.units.u1, 1)), [], '1 MP over: L3 staat niet naast je');
+  s.units.u7.node = 'L2';
+  assert.deepEqual(set(aanvalsDoelen(s, defs, s.units.u1, 1)), ['L2'], '1 MP over: een vijand naast je haal je nog');
+  assert.equal(standplaatsVoor(s, defs, s.units.u1, 'L2', 1), 'L1');
+  s.units.u1.status = ['frozen'];
+  assert.deepEqual(set(aanvalsDoelen(s, defs, s.units.u1, 2)), [], 'bevroren: niet aanvallen');
+});
+
+test('Aanvallen na een stap geeft nooit méér bereik dan in één keer lopen en vechten', () => {
+  const punten = Object.keys(NODES);
+  let gecontroleerd = 0;
+  for (const A of punten) for (const C of punten) {
+    if (A === C) continue;
+    const s = stand({ u1: ['drie', 'p1', A], u7: ['een', 'p2', C] });
+    const inEenKeer = aanvalsDoelen(s, defs, s.units.u1, 3);
+    for (const t of legalMoves(s, defs, s.units.u1)) {
+      if (t === C) continue;
+      const stappen = bfs(s, A, t).length - 1;
+      const na = stand({ u1: ['drie', 'p1', t], u7: ['een', 'p2', C] });
+      for (const d of aanvalsDoelen(na, defs, na.units.u1, 3 - stappen)) { assert.ok(inEenKeer.has(d), `${A}→${t}, daarna ${d}`); gecontroleerd++; }
+    }
+  }
+  assert.ok(gecontroleerd > 100);
 });

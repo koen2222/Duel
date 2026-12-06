@@ -280,7 +280,8 @@ function bindUnitGestures(g, uid, onTap) {
 }
 
 function onBenchTap(uid) {
-  if (state.over || state.locked || !magHandelen()) return; const u = state.units[uid];
+  if (state.over || state.locked) return; const u = state.units[uid];
+  if (!magHandelen()) { if (u && u.owner !== 'p1') showUnitInfo(uid); return; }   // online: bekijken mag wel
   if (state.pendingPlate && state.pendingPlate.stage === 1 && state.pendingPlate.key === 'longthrow') {
     if (u.owner !== state.turn) { sfx('denied'); return; }
     if (u.status.includes('wait')) { sfx('denied'); toast(tr('Die heeft nog Wacht', 'That one still has Wait')); return; }
@@ -298,7 +299,10 @@ function onBenchTap(uid) {
       usePlate(state.turn, state.pendingPlate.idx, uid); return;
     }
   }
-  if (u.owner !== state.turn) { sfx('denied'); hint('Dit is niet jouw figuur'); return; }
+  // Een figuur van de tegenstander aan de zijlijn: bekijken mag altijd (in
+  // hotseat gaf dit alleen "Dit is niet jouw figuur" en kon je dus niets zien).
+  if (u.owner !== state.turn) { showUnitInfo(uid); return; }
+  if (state.naZet) { sfx('denied'); toast(tr('Je hebt al bewogen: val aan of tik op je figuur om te stoppen', 'You already moved: attack, or tap your figure to stop')); return; }
   if (u.status.includes('wait')) { sfx('denied'); toast(tr(`${unitName(u.defKey)} herstelt nog — vanaf je volgende beurt inzetbaar`, `${unitName(u.defKey)} is still recovering — ready from your next turn`)); return; }
   if (state.actionsLeft <= 0) { sfx('denied'); hint(tr('Je hebt je zet al gedaan — tik op Einde beurt', 'You already moved — tap End turn')); return; }
 
@@ -323,19 +327,25 @@ function onNodeTap(nodeKey) {
     return;
   }
   if (state.selected) {
-    state.locked = true; 
+    state.locked = true;
     const u = state.units[state.selected];
     meldZet({ t: 'zet', uid: u.uid, punt: nodeKey });
     const targetUnit = unitAt(nodeKey);
+    // Al een stap gezet? Dan rekent de aanval met de MP die er nog over is.
+    const rest = (state.naZet && state.naZet.uid === u.uid) ? state.naZet.mp : undefined;
 
     if (targetUnit && targetUnit.owner !== u.owner) {
-      const standNode = standplaatsVoor(u, nodeKey);
+      const standNode = standplaatsVoor(u, nodeKey, rest);
       if (!standNode) { state.locked = false; return; }
+      state.naZet = null; state.legalTargets = new Set();
       if (standNode !== u.node) { moveUnit(u, standNode).then(() => { state.actionsLeft--; runCombat(u, targetUnit); }); }
       else { state.actionsLeft--; runCombat(u, targetUnit); }
       return;
     }
 
+    // Een stap naar een leeg punt: de regels bepalen of je daarna nog mag aanvallen
+    // (state.naZet, zie voerUit en src/regels/acties.js).
+    state.legalTargets = new Set();
     voerUit({ t: 'zet', uid: u.uid, punt: nodeKey });
   }
 }
@@ -442,6 +452,13 @@ function onUnitTap(uid) {
     if (u.node && state.legalTargets.has(u.node)) { usePlate(state.turn, state.pendingPlate.idx, uid); return; }
     toast(tr('Kies een van je eigen figuren', 'Pick one of your own figures')); return;
   }
+  // Al een stap gezet en nog in de aanvalskeuze?
+  if (state.naZet && u.owner === state.turn) {
+    if (uid === state.naZet.uid) { naZetKlaar(); return; }          // eigen figuur nog eens = stoppen
+    sfx('denied');
+    toast(tr('Je hebt al bewogen: val aan of tik op je figuur om te stoppen', 'You already moved: attack, or tap your figure to stop'));
+    return;
+  }
   if (u.owner === state.turn && u.node) {
     if (state.actionsLeft<=0) { hint(tr('Je hebt je zet al gedaan — tik op Einde beurt', 'You already moved — tap End turn')); sfx('denied'); return; }
     if (u.status.includes('wait')) { hint(`${unitName(u.defKey)} heeft Wacht — overgeslagen tot na deze beurt`); sfx('denied'); return; }
@@ -460,7 +477,8 @@ function onUnitTap(uid) {
     // Niets geselecteerd? Dan wil je die vijand waarschijnlijk bekíjken (Duel-gewoonte)
     if (!state.selected) { showUnitInfo(uid); return; }
     sfx('denied');
-    hint('Te ver weg — deze vijand ligt buiten het bereik van je figuur');
+    if (state.naZet) toast(tr('Te ver — met de MP die je nog hebt haal je deze vijand niet', 'Too far — you can’t reach this foe with the MP you have left'));
+    else hint(tr('Te ver weg — deze vijand ligt buiten het bereik van je figuur', 'Too far — this foe is out of your figure’s reach'));
   }
 }
 

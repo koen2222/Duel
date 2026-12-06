@@ -48,7 +48,7 @@ function regelstaatInPagina() {
   }
   return JSON.parse(JSON.stringify({
     turn: s.turn, turnN: s.turnN, actionsLeft: s.actionsLeft, firstMoveDone: s.firstMoveDone, over: s.over,
-    units, bench: s.bench, hc: s.hc, plates: s.plates, usedPlates: s.usedPlates, plateUsed: s.plateUsed, pendingPlate: s.pendingPlate,
+    units, bench: s.bench, hc: s.hc, plates: s.plates, usedPlates: s.usedPlates, plateUsed: s.plateUsed, pendingPlate: s.pendingPlate, naZet: s.naZet,
     mpBonus: s.mpBonus, warcry: s.warcry, counterAttack: s.counterAttack,
   }));
 }
@@ -59,6 +59,12 @@ function doeZetInPagina(kansAanval) {
   const s = window.__rondelQA.state, ik = s.turn, ander = ik === 'p1' ? 'p2' : 'p1';
   const doel = ik === 'p1' ? 'G2' : 'G1';
   if (s.actionsLeft <= 0) { endTurn(); return { t: 'einde' }; }
+  // Na een stap met MP over: nog aanvallen of stoppen ('klaar')
+  if (s.naZet) {
+    const uid = s.naZet.uid, doelen = [...s.legalTargets];
+    if (doelen.length && Math.random() < kansAanval) { const t = doelen[Math.floor(Math.random() * doelen.length)]; onNodeTap(t); return { t: 'zet', uid, punt: t, aanval: true }; }
+    naZetKlaar(); return { t: 'klaar', uid };
+  }
   const mijn = Object.values(s.units).filter((u) => u.owner === ik && u.node && !u.status.includes('wait') && !u.status.includes('sleep'));
   if (Math.random() < kansAanval) {
     for (const u of mijn) for (const t of legalMoves(u)) { const o = unitAt(t); if (o && o.owner === ander) { onUnitTap(u.uid); onNodeTap(t); return { t: 'zet', uid: u.uid, punt: t, aanval: true }; } }

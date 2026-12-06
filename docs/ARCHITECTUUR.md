@@ -25,7 +25,7 @@ Tot de overstap naar GitHub Actions stond in de root de build uit Grok app build
 
 ## 2. Schermen en overlays (`src/screens.html`)
 Schermen (`showScreen(name)`): `screen-home`, `screen-game`, `screen-collection`, `screen-store`, `screen-settings`, `screen-help`.
-Overlays: `deck-overlay` (team kiezen), `vs-overlay` (intro), `combat-overlay` (schijven draaien), `evo-overlay` (evolutie-keuze), `result-overlay`, `pause-overlay`, `info-overlay`, `detail-overlay` (figuurdetail), `booster-overlay`.
+Overlays: `deck-overlay` (team kiezen), `kaart-overlay` (kaart bekijken en spelen), `vs-overlay` (intro), `combat-overlay` (schijven draaien), `evo-overlay` (evolutie-keuze), `result-overlay`, `pause-overlay`, `info-overlay`, `detail-overlay` (figuurdetail), `booster-overlay`.
 Home-tegels: `tile-solo` (DUEL tegen AI), `tile-hotseat` (2 spelers op één toestel), collectie, winkel, instellingen, uitleg.
 
 ## 3. Spelstaat
@@ -44,6 +44,8 @@ Kaarten (`PLATES`, 21 stuks, budget `PLATE_BUDGET = 8`): herstel, draai, gevecht
 
 ## 6. Beurtverloop
 Tikken: `onBenchTap` → `deployTargets` / `doDeploy` (inzetten via eigen startpunt), `onUnitTap` → `legalMoves` (BFS met `effMP`) → `onNodeTap` → `moveUnit` of `runCombat`. Na elke actie `afterAction()` → `checkSurround()` → `maybeAutoEndTurn()` → `endTurn()`.
+Aanvallen na een stap: na `moveUnit` naar een leeg punt rekent `onNodeTap` de rest-MP uit; haalt de figuur daarmee nog een vijand (`aanvalsDoelen(u, rest)`, de regel zelf staat in `src/regels/zetten.js`), dan blijft de actie open in `state.naZet = { uid, mp }` en bevat `legalTargets` alleen die vijanden. Afsluiten met een aanval (`onNodeTap` op de vijand, `standplaatsVoor(u, doel, rest)`) of met `naZetKlaar()` (eigen figuur aantikken of de knop "Niet aanvallen"). Online gaat dat als een tweede `zet` of als `{ t: 'klaar' }`; `speelZetAf` gebruikt `doelenVan(u)`.
+Kaarten: een tik op een kaart (`kaartGetikt`) opent `kaart-overlay` (`15a-kaartviewer.js`); pas "Speel kaart" roept `onPlateTap` aan. In hotseat opent de stapel van de tegenstander dezelfde weergave, alleen om te bekijken.
 `endTurn()`: slaap/wacht afhandelen, beurt wisselen, P.C. → zijlijn, gif-KO's, lockout-check, en in solo `aiTurn()`.
 
 ## 7. Gevecht (`runCombat(att, def)`, `19-gevecht.js`)

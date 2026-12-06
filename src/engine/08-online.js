@@ -124,8 +124,10 @@ function speelZetAf(b) {
   }
   const u = state.units[b.uid];
   if (!u || u.owner !== 'p2') { nietGelijk(); return; }
+  // Stap gezet en toch niet aangevallen (zie naZetKlaar)
+  if (b.t === 'klaar') { if (state.naZet && state.naZet.uid === u.uid) naZetKlaar(); else nietGelijk(); return; }
   if (b.t === 'inzet') { state.selected = null; state.pendingDeploy = u.uid; state.legalTargets = deployTargets(u); }
-  else if (b.t === 'zet') { state.pendingDeploy = null; state.selected = u.uid; state.legalTargets = legalMoves(u); }
+  else if (b.t === 'zet') { state.pendingDeploy = null; state.selected = u.uid; state.legalTargets = doelenVan(u); }
   else return;
   if (!state.legalTargets.has(b.punt)) { state.selected = null; state.pendingDeploy = null; state.legalTargets = new Set(); nietGelijk(); return; }
   onNodeTap(b.punt);
