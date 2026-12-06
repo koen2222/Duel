@@ -14,7 +14,7 @@
   Verwijs in `src/` naar deze bestanden met een `/` vooraan (`/favicon.svg`, `url(/art/home-lobby.jpg)`); Vite zet daar bij het bouwen `/Duel/` voor. De engine en de dex gebruiken relatieve paden (`art/p010.png`, `sw.js`); die werken omdat de pagina zelf op `/Duel/` staat.
 - `main.js` doet wat de React-schil deed: CSS laden, `window.RONDEL_DEX = dex`, en de delen uit `engine/` (als `?raw`-tekst, op volgorde van bestandsnaam aan elkaar geplakt) uitvoeren in een `<script id="rondel-engine-script">`. Geen React, TanStack of Grok-scripts meer.
 - JS en CSS krijgen een hash in hun naam; bestanden uit `public/` niet (een gewijzigd plaatje kan tot ~10 min in de cache van GitHub Pages blijven).
-- `src/regels/` bevat de regels die al los van het scherm staan: het bord (`bord.js`) en de schijf (`schijf.js`: vakken uit de dex, statussen, Verwarring, `resolve`, level-up). `main.js` zet ze op `window.SchijfduelRegels`; de engine gebruikt ze als `Regels` en houdt doorgeefluiken met de oude namen. Tests: `npm test` (`test/regels/`).
+- `src/regels/` bevat de regels die al los van het scherm staan: het bord (`bord.js`), de schijf (`schijf.js`: vakken uit de dex, statussen, Verwarring, `resolve`, level-up) en de zetten (`zetten.js`: MP, inzetten, lopen, standplaats bij een aanval, omsingelen, lockout). `main.js` zet ze op `window.SchijfduelRegels`; de engine gebruikt ze als `Regels` en houdt doorgeefluiken met de oude namen. Tests: `npm test` (`test/regels/`).
 - `.github/workflows/pages.yml` draait de regeltests, bouwt, en draait `test/smoke.mjs` en `test/online.mjs` op `dist/` bij elke PR en elke push naar `main`, en publiceert `dist/` op Pages vanaf `main`.
 
 ### Oude Grok-build (verwijderd in #24)

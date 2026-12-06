@@ -18,7 +18,7 @@ en houdt dunne doorgeefluiken met de oude namen, zoals
 |---|---|
 | `00-begin.js` | opent het script: draait de engine al, dan alleen `__rondelBoot()`; anders begint hier het blok dat `22-einde.js` sluit. Zet `Regels` klaar (`window.SchijfduelRegels`) |
 | `01-bord.js` | het bord uit `src/regels/bord.js` (`NODES`, `ROUTES`, `ADJ`) en wat het tekenen erbij nodig heeft |
-| `02-figuren.js` | figuren uit de dex (`applyDex` → `Regels.laadDex`, `UNIT_DEFS`), abilities |
+| `02-figuren.js` | figuren uit de dex (`applyDex` → `Regels.laadDex`, `UNIT_DEFS`), abilities (`abilityOf`, `canPhase` geven door aan `src/regels/zetten.js`) |
 | `03-kaarten.js` | de kaarten (`PLATES`), het budget van 8 punten, kaarticonen |
 | `04-evolutie-winkel.js` | evoluties (`EVOLUTIE`, ketens, bonus), prijzen, boosterkist (`rollBooster`) |
 | `05-profiel.js` | instellingen en profiel: laden en opslaan (`schijfduel_profile`), `S(key)` |
@@ -34,7 +34,7 @@ en houdt dunne doorgeefluiken met de oude namen, zoals
 | `15-tafel.js` | kaarten op tafel, zijlijn en P.C. tekenen, beurtbalk, kaart kiezen (`onPlateTap`) |
 | `16-kaartanimatie.js` | een kaart spelen (`usePlate`), inslagen en kraters op het bord |
 | `17-inzet-invoer.js` | inzetpoort en effecten, `renderAll()`, tikken op het bord en op figuren, lopen (`moveUnit`) |
-| `18-zetten-beurt.js` | figuurinfo, MP (`effMP`), inzetten, `legalMoves()`, `standplaatsVoor()`, omsingelen, `endTurn()` |
+| `18-zetten-beurt.js` | figuurinfo, inzetten (`doDeploy`), omsingelen (`checkSurround`), `endTurn()`; de zetregels (`effMP`, `deployTargets`, `legalMoves`, `standplaatsVoor`, `hasAnyAction`, …) geven door aan `src/regels/zetten.js` |
 | `19-gevecht.js` | de schijven tekenen, `spin()`, `runCombat()`, level up; `applyStatus()`, `resolve()` en `levelSlotBoost()` geven door aan `src/regels/schijf.js` |
 | `20-evolutie-knoppen.js` | evolueren tijdens een potje, `toast()`, knoppen koppelen, pauzemenu |
 | `21-ai.js` | de computertegenstander: niveaus (`AI_LEVELS`), inschatting van gevechten, `aiTurn()` |

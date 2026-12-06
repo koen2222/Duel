@@ -60,10 +60,10 @@ function abilityDesc(ab) {
   return isEn() ? (ABILITIES[ab].descEn || ABILITIES[ab].desc) : ABILITIES[ab].desc;
 }
 
-function abilityOf(u) { return u && UNIT_DEFS[u.defKey] ? UNIT_DEFS[u.defKey].ability : null; }
+function abilityOf(u) { return Regels.abilityOf(UNIT_DEFS, u); }
 // Contact-status: welke status krijgt de tegenstander die ermee vecht?
-function contactStatusOf(ability) { return { enchant:'confusion', emberrune:'burn', rot:'poison', infernal:'burn' }[ability] || null; }
-function canPhase(u) { const a = abilityOf(u); return a === 'stalk' || a === 'fly' || !!(u && u.fx && u.fx.phase); }
+function contactStatusOf(ability) { return Regels.contactStatusOf(ability); }
+function canPhase(u) { return Regels.canPhase(UNIT_DEFS, u); }
 
 // Move-labels (sessie 23): namen zitten sinds de twee-aanvallen-herontwerp
 // ín de slots zelf (zie UNIT_DEFS). Blauw en Miss blijven naamloos.

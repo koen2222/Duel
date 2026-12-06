@@ -392,10 +392,7 @@ function moveUnit(u, end) {
   });
 }
 
-function bfs(start, end, phase) {
-  const q = [[start]], seen = new Set([start]);
-  while (q.length) { const p = q.shift(); const last = p[p.length-1]; if (last === end) return p; for (const n of ADJ[last]) { if (seen.has(n)) continue; if (n !== end && unitAt(n) && !phase) continue; seen.add(n); q.push([...p, n]); } } return null;
-}
+function bfs(start, end, phase) { return Regels.bfs(state, start, end, phase); }
 
 function onUnitTap(uid) {
   if (state.over || state.locked) return; const u = state.units[uid];

@@ -3,3 +3,4 @@
 // als `Regels` (src/engine/00-begin.js).
 export * from './bord.js';
 export * from './schijf.js';
+export * from './zetten.js';

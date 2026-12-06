@@ -2,6 +2,20 @@
 
 Nieuwste bovenaan. Formaat: datum — wie — wat.
 
+## 2026-12-06 — Claude — regels los van het scherm, stap 2 (#9)
+- Stap 1 (PR #31) samengevoegd en live gecontroleerd: geen fouten, rooktest op de live site geslaagd.
+- Stap 2: `src/regels/zetten.js` met de zetregels als pure functies, met de staat en de figuurdata als parameter:
+  - MP (`effMP`) en inzetten (`deployTargets`);
+  - lopen en aanvallen (`legalMoves`, `standplaatsVoor`);
+  - kortste pad (`bfs`);
+  - omsingelen (`isOmsingeld`, `wouldSurround`) en lockout (`hasAnyAction`).
+  
+  De engine houdt doorgeefluiken met de oude namen. Een vergelijking met de oude engine op 5000 willekeurige standen (1,28 miljoen vergelijkingen) gaf geen verschil.
+- Bug gevonden door de nieuwe tests: de omsingel-hint verscheen nooit.
+  - Als je een figuur selecteert, hoort het punt waarmee je een vijand insluit een rode ring te krijgen, en de vijand zelf een markering.
+  - `wouldSurround` keek naar `.length` van de buren, maar dat is een Set (`.size`), dus het antwoord was altijd "niemand".
+  - Opgelost en in het spel gecontroleerd met een screenshot. De KO door omsingelen zelf werkte wel; die gebruikt een andere controle.
+
 ## 2026-12-06 — Claude — regels los van het scherm, stap 1 (#9)
 - #3 (PR #30) samengevoegd en live gecontroleerd: de engine in de browser is teken voor teken het oude `engine.js`, en de rooktest op de live site is geslaagd.
 - #9 stap 1: nieuwe map `src/regels/` met ES-modules zonder DOM.

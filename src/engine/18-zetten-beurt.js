@@ -50,46 +50,15 @@ function unitHint(u) {
   return bits.join(' ');
 }
 
-// Ability-MP: +1 als deze unit 'pack' heeft en naast een bondgenoot staat,
-// of naast een bondgenoot met 'command' (Aanvoerder) staat.
-// Zijn ALLE startpunten van deze speler door de tegenstander bezet? Dan kan hij
-// niets meer inzetten — in Duel een erkende (en met kaarten gecounterde) situatie.
-function entriesBlockedBy(player) {
-  const mine = Object.entries(NODES).filter(([, n]) => n.type === 'entry' && n.owner === player);
-  if (!mine.length) return false;
-  return mine.every(([k]) => { const o = unitAt(k); return o && o.owner !== player; });
-}
+// De zetregels (MP, inzetten, lopen, standplaats bij een aanval, omsingelen,
+// lockout) staan sinds #9 in src/regels/zetten.js; dit zijn doorgeefluiken.
+function entriesBlockedBy(player) { return Regels.entriesBlockedBy(state, player); }
 
-function abilityMPBonus(u) {
-  if (!u.node) return 0;
-  const neighbours = [...ADJ[u.node]].map(unitAt).filter(o => o && o.owner === u.owner);
-  let bonus = 0;
-  if (abilityOf(u) === 'pack' && neighbours.length) bonus += 1;
-  if (abilityOf(u) === 'swiftswim' && neighbours.some(o => UNIT_DEFS[o.defKey] && UNIT_DEFS[o.defKey].fac === 'Water')) bonus += 1;
-  if (neighbours.some(o => abilityOf(o) === 'command')) bonus += 1;
-  return bonus;
-}
+function abilityMPBonus(u) { return Regels.abilityMPBonus(state, UNIT_DEFS, u); }
 
-function effMP(u) {
-  // Tegenaanval: extra bewegingsruimte zolang je aanvoer geblokkeerd is
-  const counter = (state.counterAttack && state.counterAttack[u.owner] && entriesBlockedBy(u.owner)) ? 1 : 0;
-  let mp = Math.min(3, UNIT_DEFS[u.defKey].mp + (state.mpBonus[u.uid] || 0) + (state.warcry[u.owner] ? 1 : 0) + abilityMPBonus(u) + counter);
-  if (!state.firstMoveDone) mp = Math.max(1, mp - 1); // Duel: allereerste zet van het potje MP-1
-  return mp;
-}
+function effMP(u) { return Regels.effMP(state, UNIT_DEFS, u); }
 
-// Duel: deployen via entry kost 1 MP; resterende MP mag direct doorbewegen (alleen naar lege punten)
-function deployTargets(u) {
-  const budget = effMP(u) - 1;
-  const out = new Set();
-  for (const [k, n] of Object.entries(NODES)) {
-    if (n.type !== 'entry' || n.owner !== u.owner || unitAt(k)) continue;
-    out.add(k);
-    const seen = new Map([[k, 0]]), q = [[k, 0]];
-    while (q.length) { const [nd, d] = q.shift(); if (d >= budget) continue; for (const nx of ADJ[nd]) { if (unitAt(nx)) continue; if (seen.has(nx) && seen.get(nx) <= d + 1) continue; seen.set(nx, d + 1); out.add(nx); q.push([nx, d + 1]); } }
-  }
-  return out;
-}
+function deployTargets(u) { return Regels.deployTargets(state, UNIT_DEFS, u); }
 
 function doDeploy(u, target) {
   let entry = null, best = Infinity;
@@ -140,78 +109,15 @@ function onDeployComplete(u) {
   }
 }
 
-function legalMoves(u) {
-  if (u.status.includes('wait') || u.status.includes('sleep')) return new Set();
-  const frozen = u.status.includes('frozen');
-  const phase = canPhase(u);   // Sluipen/Vleugelslag: dwars door bezette punten
-  const mp = effMP(u);
-  const out = new Set(), seen = new Map([[u.node, 0]]), q = [[u.node, 0]];
-  while (q.length) {
-    const [n, d] = q.shift(); if (d >= mp) continue;
-    for (const nx of ADJ[n]) {
-      const occ = unitAt(nx);
-      if (occ && occ.owner !== u.owner) {
-        // aanvallen op de vijand — alleen vanaf een punt waar je kunt staan; wie
-        // over een figuur heen vliegt/sluipt, kan niet vanaf diens plek vechten
-        if (!frozen && (n === u.node || !unitAt(n))) out.add(nx);
-        if (phase && (!seen.has(nx) || seen.get(nx) > d+1)) { seen.set(nx, d+1); q.push([nx, d+1]); } // eroverheen
-        continue;
-      }
-      if (occ) {                                              // eigen unit: nooit landen
-        if (phase && (!seen.has(nx) || seen.get(nx) > d+1)) { seen.set(nx, d+1); q.push([nx, d+1]); }
-        continue;
-      }
-      if (seen.has(nx) && seen.get(nx) <= d+1) continue;
-      seen.set(nx, d+1); out.add(nx); q.push([nx, d+1]);
-    }
-  }
-  return out;
-}
+function legalMoves(u) { return Regels.legalMoves(state, UNIT_DEFS, u); }
 
-// Het dichtstbijzijnde punt (binnen MP, met dezelfde loopregels als
-// legalMoves) naast `doel` waar u kan staan om aan te vallen; null als dat niet kan.
-function standplaatsVoor(u, doel) {
-  const phase = canPhase(u), mp = effMP(u);
-  const seen = new Set([u.node]), q = [[u.node, 0]];
-  while (q.length) {
-    const [n, d] = q.shift();
-    if (ADJ[n].has(doel) && (n === u.node || !unitAt(n))) return n;
-    if (d >= mp - 1) continue;
-    for (const nx of ADJ[n]) {
-      if (seen.has(nx)) continue;
-      const occ = unitAt(nx);
-      if (occ && !phase) continue;
-      seen.add(nx); q.push([nx, d + 1]);
-    }
-  }
-  return null;
-}
+function standplaatsVoor(u, doel) { return Regels.standplaatsVoor(state, UNIT_DEFS, u, doel); }
 
-function unitAt(k) { return Object.values(state.units).find(u => u.node === k); }
+function unitAt(k) { return Regels.unitAt(state, k); }
 
-function occupantAfterMove(node, mover, dest) {
-  if (node === dest) return mover;
-  if (mover && mover.node && node === mover.node) return null;
-  return unitAt(node);
-}
+function occupantAfterMove(node, mover, dest) { return Regels.occupantAfterMove(state, node, mover, dest); }
 
-function wouldSurround(mover, dest) {
-  if (!mover || !dest || !state) return [];
-  const victims = [];
-  for (const u of Object.values(state.units)) {
-    if (!u.node || u.owner === mover.owner || u.uid === mover.uid) continue;
-    if (u.node === dest) continue;
-    const adj = ADJ[u.node] || [];
-    if (!adj.length) continue;
-    let allEnemy = true;
-    for (const n of adj) {
-      const occ = occupantAfterMove(n, mover, dest);
-      if (!(occ && occ.owner === mover.owner)) { allEnemy = false; break; }
-    }
-    if (allEnemy) victims.push(u);
-  }
-  return victims;
-}
+function wouldSurround(mover, dest) { return Regels.wouldSurround(state, mover, dest); }
 
 function checkSurround() {
   // Duel-regel, letterlijk: "A Pokémon will be knocked out if the OPPONENT'S
@@ -223,9 +129,7 @@ function checkSurround() {
   // (Ingesloten raken door je eigen figuren mag dus wel — dan kun je alleen
   // niet meer bewegen, en dat is een tactisch probleem, geen KO.)
   for (const u of Object.values(state.units)) {
-    if (!u.node) continue;
-    const adj = [...ADJ[u.node]];
-    if (!adj.every(n => { const o = unitAt(n); return o && o.owner !== u.owner; })) continue;
+    if (!Regels.isOmsingeld(state, u)) continue;
     const vanaf = u.node;
     queueFX(NODES[vanaf].x, NODES[vanaf].y, 'omsingeld');
     koUnit(u);
@@ -254,16 +158,7 @@ function maybeAutoEndTurn() {
   }, Math.max(300, 900 * (animScale() || 0.4)));
 }
 
-function hasAnyAction(player) {
-  const deployable = state.bench[player].some(uid => !state.units[uid].status.includes('wait'));
-  if (deployable) { for (const [k,n] of Object.entries(NODES)) if (n.type==='entry' && n.owner===player && !unitAt(k)) return true; }
-  for (const u of Object.values(state.units)) {
-    if (u.owner !== player || !u.node) continue;
-    if (u.status.includes('sleep') || u.status.includes('wait')) continue;
-    if (legalMoves(u).size > 0) return true;
-  }
-  return false;
-}
+function hasAnyAction(player) { return Regels.hasAnyAction(state, UNIT_DEFS, player); }
 
 function endTurn() {
   if (state.over || state.locked) return;
