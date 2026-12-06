@@ -358,6 +358,8 @@ function buildArenaFx() {
 
 function startGame() {
   state = initialState(); let id = 0;
+  Spel.zaad = currentMode === 'online' ? Online.zaad : Math.floor(Math.random() * 4294967296);
+  Spel.rng = Regels.maakRng(Spel.zaad);
   // evoKey = de evolutie die je onder dit figuur hebt gehangen. Staat er niets,
   // dan kan hij niet evolueren — precies zoals in Duel.
   const mk = (defKey, owner, lvl, evoMap) => {

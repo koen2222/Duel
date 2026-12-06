@@ -2,6 +2,17 @@
 
 Nieuwste bovenaan. Formaat: datum — wie — wat.
 
+## 2026-12-06 — Claude — één toevalsbron voor de regels (#9, stap 4a)
+- Stap 3 (PR #34) samengevoegd en live gecontroleerd. Pagina, rooktest, omsingel-hint en aanvallen na een stap werken.
+- Koen: "ga door" met stap 4 (gevechten en kaarten).
+- 4a: waar de schijf stopt, komt nu in elk potje uit één eigen bron.
+  - Die bron is `Spel.rng`, gemaakt met `maakRng(zaad)` uit `src/regels/toeval.js`.
+  - Solo en hotseat trekken het startgetal bij de start van het potje. Online kiest de host het, zoals al gebeurde.
+  - Voorheen was dit solo en hotseat `Math.random()`, door elkaar met het toeval van animaties.
+  - Hetzelfde zaad met dezelfde zetten geeft nu hetzelfde potje. Opnames slaan het startgetal op (`regelZaad`).
+  - Dit is nodig om gevechten (4b) vooraf in de regels te laten beslissen en toch met opnames te kunnen controleren.
+- Getest: `npm test` (54, waarvan 3 nieuw voor de toevalsbron; de oude `maakRng` trekt exact dezelfde getallen), rooktest, online-test. Dezelfde opname twee keer gemaakt gaf byte voor byte hetzelfde.
+
 ## 2026-12-06 — Claude — regels los van het scherm, stap 3 (#9)
 - Stap 2 (PR #32) samengevoegd en live gecontroleerd. De omsingel-hint werkt nu ook op de live site.
 - Stap 3: `src/regels/acties.js`, met `beslis(staat, defs, actie)`, `pasToe` en `applyAction` voor inzetten, lopen en einde beurt.

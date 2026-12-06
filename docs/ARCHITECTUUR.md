@@ -49,7 +49,7 @@ Kaarten: een tik op een kaart (`kaartGetikt`) opent `kaart-overlay` (`15a-kaartv
 `endTurn()`: slaap/wacht afhandelen, beurt wisselen, P.C. → zijlijn, gif-KO's, lockout-check, en in solo `aiTurn()`.
 
 ## 7. Gevecht (`runCombat(att, def)`, `19-gevecht.js`)
-1. Beide schijven tegelijk `spin()` — **`Math.random()` in de client** bepaalt het vak; online een gedeelde toevalsbron (`Online.rng`, zie `docs/ONLINE.md`).
+1. Beide schijven tegelijk `spin()` — de toevalsbron van het potje (`Spel.rng`, `src/regels/toeval.js`) bepaalt het vak. Elk potje krijgt bij de start een startgetal (`Spel.zaad`); online kiest de host dat getal, zodat beide spelers dezelfde uitkomsten trekken.
 2. Herkansingen (Tweede Kans/Verblinding), Verwarring (`nextAttackIndex`), Scherpschutter, Vuurwervel (meerdere spins).
 3. `applyStatus` past schijf aan op status (verlamming, brand, gif).
 4. `resolve(a, d)` bepaalt uitkomst (zie docs/REGELS.md); `purpleOutcome`, `whiteWinEffect`.

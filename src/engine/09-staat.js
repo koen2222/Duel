@@ -1,3 +1,8 @@
+// Toeval van de regels (waar de schijf stopt): één bron per potje, met een
+// startgetal. Online kiest de host dat getal (Online.zaad), anders trekken we het
+// bij de start van het potje. Zelfde zaad + zelfde zetten = hetzelfde potje.
+const Spel = { zaad: null, rng: null };
+
 function initialState() {
   // 0 = klok uit. Online nog zonder klok: elke browser zou zijn eigen tijd bijhouden.
   const ms = currentMode === 'online' ? 0 : S('clockMinutes') * 60000;

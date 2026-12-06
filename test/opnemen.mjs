@@ -132,6 +132,7 @@ for (let n = 0; n < AANTAL; n++) {
   const start = Date.now();
   if (!(await wachtTotRust())) fouten.push('bord kwam niet tot rust bij de start');
   staten.push(await page.evaluate(regelstaatInPagina));
+  const regelZaad = await page.evaluate(() => window.__rondelQA.zaad);   // startgetal van Spel.rng (waar de schijven stoppen)
   while (!fouten.length && !staten.at(-1).over && acties.length < MAX_ZETTEN && Date.now() - start < 240000) {
     const voor = await page.evaluate(regelstaatInPagina);
     if (JSON.stringify(voor) !== JSON.stringify(staten.at(-1))) { fouten.push('staat veranderde tussen twee zetten door'); break; }
@@ -141,7 +142,7 @@ for (let n = 0; n < AANTAL; n++) {
     staten.push(await page.evaluate(regelstaatInPagina));
   }
   const bestand = path.join(UIT, `${MODUS === 'solo' ? 'solo-' : ''}potje-${zaad}.json`);
-  fs.writeFileSync(bestand, JSON.stringify({ zaad, staten, acties }) + '\n');
+  fs.writeFileSync(bestand, JSON.stringify({ zaad, regelZaad, staten, acties }) + '\n');
   const soorten = {};
   for (const a of acties) { const k = a.aanval ? 'aanval' : a.t; soorten[k] = (soorten[k] || 0) + 1; }
   console.log(`Potje ${zaad}: ${acties.length} zetten ${JSON.stringify(soorten)}, ${staten.at(-1).over ? 'uitgespeeld' : 'afgebroken'} → ${path.relative(process.cwd(), bestand)}${fouten.length ? '\n  FOUTEN: ' + fouten.join('\n  ') : ''}`);

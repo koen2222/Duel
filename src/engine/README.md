@@ -25,7 +25,7 @@ en houdt dunne doorgeefluiken met de oude namen, zoals
 | `06-taal.js` | taal: `t()`, `tr()`, `tf()`, de `I18N`-tabel, namen van figuren en kaarten; animatievoorkeuren |
 | `07-audio.js` | alle geluid, in code gemaakt: `Audio_`, `SFX`, `sfx()` |
 | `08-online.js` | figuurplaatjes in HTML (`unitVisual`), de globale `state`, en de sectie ONLINE: spiegelen, zetten afspelen, gedeelde toevalsbron (zie `docs/ONLINE.md`) |
-| `09-staat.js` | `initialState()`, schaakklok, statussen (`applyCondition`), variabelen voor het team kiezen; `koUnit`/`markWait` geven door aan `src/regels/acties.js` |
+| `09-staat.js` | `Spel` (toevalsbron van het potje: `Spel.zaad`, `Spel.rng`), `initialState()`, schaakklok, statussen (`applyCondition`), variabelen voor het team kiezen; `koUnit`/`markWait` geven door aan `src/regels/acties.js` |
 | `10-schermen.js` | schermen en het verloop van een potje: menu, team kiezen, arena, AI-teams, `startGame()`, intro, `endMatch()` |
 | `11-collectie-winkel.js` | collectie, figuurdetail en upgraden, winkel, boosterkist, instellingenscherm |
 | `12-uitleg.js` | het uitlegscherm (`HELP_NL`, `HELP_EN`) |
