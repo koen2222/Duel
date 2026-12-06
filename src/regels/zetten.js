@@ -120,8 +120,8 @@ export function wouldSurround(state, mover, dest) {
   for (const u of Object.values(state.units)) {
     if (!u.node || u.owner === mover.owner || u.uid === mover.uid) continue;
     if (u.node === dest) continue;
-    const adj = ADJ[u.node] || [];
-    if (!adj.length) continue;
+    const adj = ADJ[u.node];
+    if (!adj || !adj.size) continue;   // ADJ is een Set: .size, niet .length
     let allEnemy = true;
     for (const n of adj) {
       const occ = occupantAfterMove(state, n, mover, dest);

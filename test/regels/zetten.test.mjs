@@ -90,3 +90,9 @@ test('omsingeld: alleen als ELK buurpunt door de vijand bezet is', () => {
   s.units.u8.owner = 'p1';
   assert.equal(isOmsingeld(s, s.units.u1), false, 'een eigen figuur ernaast: niet omsingeld');
 });
+
+test('wouldSurround: wie het laatste vrije buurpunt bezet, sluit de vijand in', () => {
+  const s = stand({ u7: ['een', 'p2', 'G1'], u1: ['een', 'p1', 'B2'], u2: ['een', 'p1', 'B4'] });
+  assert.deepEqual(wouldSurround(s, s.units.u2, 'B3').map((u) => u.uid), ['u7']);
+  assert.deepEqual(wouldSurround(s, s.units.u2, 'R3'), []);
+});
