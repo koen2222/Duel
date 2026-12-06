@@ -43,18 +43,20 @@ Schijf: `SLOT_COUNT = 96` vakken (3,75°). Vaksoorten: `white` (aanval, waarde `
 Kaarten (`PLATES`, 21 stuks, budget `PLATE_BUDGET = 8`): herstel, draai, gevecht, beweging, bijzonder — Nederlandse namen met Duel-equivalent.
 
 ## 6. Beurtverloop
-Tikken: `onBenchTap` → `deployTargets` / `doDeploy` (inzetten via eigen startpunt), `onUnitTap` → `legalMoves` (BFS met `effMP`) → `onNodeTap` → `moveUnit` of `runCombat`. Na elke actie `afterAction()` → `checkSurround()` → `maybeAutoEndTurn()` → `endTurn()`.
+Tikken: `onBenchTap` → `deployTargets` (inzetten via eigen startpunt), `onUnitTap` → `legalMoves` (BFS met `effMP`) → `onNodeTap`. Inzetten, lopen en aanvallen gaan als actie naar `voerUit()` (`18-zetten-beurt.js`), net als bij de computer en online: `Regels.beslis` (`src/regels/acties.js`) geeft de gebeurtenissen, `speelEvent` speelt ze één voor één af (animatie, geluid) en past ze toe met `Regels.pasToe`. Daarna `maybeAutoEndTurn()` → `endTurn()`. Kaarten lopen nog via `afterAction()` → `checkSurround()` (#9, stap 4c).
 Aanvallen na een stap: na `moveUnit` naar een leeg punt rekent `onNodeTap` de rest-MP uit; haalt de figuur daarmee nog een vijand (`aanvalsDoelen(u, rest)`, de regel zelf staat in `src/regels/zetten.js`), dan blijft de actie open in `state.naZet = { uid, mp }` en bevat `legalTargets` alleen die vijanden. Afsluiten met een aanval (`onNodeTap` op de vijand, `standplaatsVoor(u, doel, rest)`) of met `naZetKlaar()` (eigen figuur aantikken of de knop "Niet aanvallen"). Online gaat dat als een tweede `zet` of als `{ t: 'klaar' }`; `speelZetAf` gebruikt `doelenVan(u)`.
 Kaarten: een tik op een kaart (`kaartGetikt`) opent `kaart-overlay` (`15a-kaartviewer.js`); pas "Speel kaart" roept `onPlateTap` aan. In hotseat opent de stapel van de tegenstander dezelfde weergave, alleen om te bekijken.
 `endTurn()`: slaap/wacht afhandelen, beurt wisselen, P.C. → zijlijn, gif-KO's, lockout-check, en in solo `aiTurn()`.
 
-## 7. Gevecht (`runCombat(att, def)`, `19-gevecht.js`)
-1. Beide schijven tegelijk `spin()` — de toevalsbron van het potje (`Spel.rng`, `src/regels/toeval.js`) bepaalt het vak. Elk potje krijgt bij de start een startgetal (`Spel.zaad`); online kiest de host dat getal, zodat beide spelers dezelfde uitkomsten trekken.
-2. Herkansingen (Tweede Kans/Verblinding), Verwarring (`nextAttackIndex`), Scherpschutter, Vuurwervel (meerdere spins).
+## 7. Gevecht (regels: `src/regels/gevecht.js`, scherm: `speelGevecht(ev)` in `19-gevecht.js`)
+Een aanval is een `zet` op een vijand. De regels beslissen het hele gevecht vooraf (`gevechtUitkomst`); het `gevecht`-event bevat de uitkomst en het scherm speelt die af.
+1. Waar de schijven stoppen, trekken de regels uit de toevalsbron van het potje (`Spel.rng`, `src/regels/toeval.js`), altijd in dezelfde volgorde: aanvaller, verdediger, herkansingen, Vuurwervel. Elk potje krijgt bij de start een startgetal (`Spel.zaad`); online kiest de host dat getal, zodat beide spelers dezelfde uitkomsten trekken. `spin(svgId, ms, idx)` draait de schijf alleen naar dat vak.
+2. Herkansingen (Tweede Kans/Verblinding), Verwarring (`nextAttackIndex`), Scherpschutter, Vuurwervel (meerdere spins), Bevroren, Bolwerk, kaart-effecten (`applyPlateFx`).
 3. `applyStatus` past schijf aan op status (verlamming, brand, gif).
 4. `resolve(a, d)` bepaalt uitkomst (zie docs/REGELS.md); `purpleOutcome`, `whiteWinEffect`.
-5. Beschermingen (Schildwacht, Laatste Adem, ability `undying`), contact-abilities, KO → `koUnit` (naar P.C.), terug naar zijlijn, evolutie (`vraagEvolutie`/`doeEvolutie`) of `levelUp` (max level 4).
-Commit 1445765 herstelde de ontbrekende `spin()`-aanroep (in build én dus in `src/engine.js`).
+5. Beschermingen (Schildwacht, Laatste Adem, Stevig, Onverwoestbaar) en contact-abilities. `pasToe` voert de uitkomst uit: KO naar het P.C., terug naar de zijlijn, statussen (`src/regels/status.js`).
+6. Daarna `levelUp` voor de winnaar (max level 4), of `evoVraag` als zijn evolutie eronder hangt. Dan vraagt `kiesEvolutie(u)` (`20-evolutie-knoppen.js`) of hij evolueert (de computer: altijd ja; online: het bericht van de tegenstander) en maakt `voerUit({ t: 'evo', uid, ja, level })` het af. Het level van de evolutie komt uit de collectie (`evoLevel(u)`).
+7. Tot slot: staat de winnaar op het vijandelijke doel, dan is het potje uit; anders omsingelen en lockout, net als na een zet.
 
 ## 8. AI (solo)
 `aiTurn()` (`21-ai.js`), speler `AI = 'p2'`. Niveaus `AI_LEVELS` (makkelijk/normaal/moeilijk: jitter, slip, horizon, …). Heuristieken: `rushThreat`, `combatEV`, `distTo`, `abilityPosBonus`, `aiUsePlate`, verdediging van `GOAL_ZONE = ['G2','T2','T3']`. Teams: `aiDeck()` / `AI_DECKS` op basis van zeldzaamheid.
@@ -70,7 +72,7 @@ Economie: winst +100 / verlies +25 credits (alleen solo), booster 150 (kansen C 
 Eigen synth-audio (`Audio_`, `SFX`, `sfx()`), BPM-gebaseerde muziek; uitgebreide SVG/CSS-effecten (`spawnFX`, `speelAanvalFx`, …). Respecteert `prefers-reduced-motion`.
 
 ## 12. Gevolgen voor de onlinemodus
-- Alle logica zit in globale functies die direct de DOM aanraken → regels en weergave moeten eerst gescheiden worden (pure `applyAction(state, action)`).
-- Toeval komt uit `Math.random()` in `spin()` → moet een geseede/door host bepaalde uitkomst worden.
+- Regels en weergave worden stap voor stap gescheiden (#9): `applyAction(staat, defs, actie, rng)` in `src/regels/`. Inzetten, lopen, aanvallen, evolueren en einde beurt gaan er al door; kaarten volgen.
+- Toeval van de regels komt uit één bron per potje (`Spel.rng`) met een startgetal dat online de host kiest. `Math.random()` alleen nog voor animaties en geluid.
 - `state` bevat `Set`s en DOM-afhankelijke velden → serialisatie nodig.
 - Er is al een `hotseat`-modus: een goed vertrekpunt voor online (twee menselijke spelers).
