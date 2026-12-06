@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Balansanalyse (#8): rekent voor elke figuur uit hoe vaak hij een gevecht wint
 // tegen elke andere figuur, puur op basis van de schijven. De regels
-// (resolve() en verwante functies) worden rechtstreeks uit de engine
-// (src/engine/) gelezen, zodat dit script nooit van het spel afwijkt.
+// komen uit dezelfde code als het spel: de schijfregels (resolve() enz.) uit
+// src/regels/schijf.js, en applyPlateFx() rechtstreeks uit de engine
+// (src/engine/). Zo wijkt dit script nooit af van het spel.
 //
 // Gebruik:  node tools/balans.mjs          → markdown (zie docs/BALANS.md)
 //           node tools/balans.mjs --csv    → alle figuren als CSV
@@ -13,6 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { leesEngine } from './engine.mjs';
+import * as Schijf from '../src/regels/schijf.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const engine = leesEngine();
@@ -29,23 +31,14 @@ function bron(naam) {
   }
   return engine.slice(i, j + 1);
 }
-const NAMEN = ['buildSlotsFromDex', 'arrangeSlots', 'nextAttackIndex', 'purpleOutcome', 'whiteWinEffect', 'resolve', 'applyPlateFx'];
-const hulp = engine.match(/^const [WGBRP]=.*$/gm).join('\n');
-const regels = new Function(`${hulp}\n${NAMEN.map(bron).join('\n')}\nreturn { ${NAMEN.join(', ')} };`)();
+const regels = { ...Schijf, applyPlateFx: new Function(`${bron('applyPlateFx')}\nreturn applyPlateFx;`)() };
 const plateBron = bron('plateCost'); // alleen ter controle dat de kaarten er nog zijn
 void plateBron;
 
 // --- Schijven ----------------------------------------------------------------
-// Zelfde opbouw als applyDex() in de engine.
-function schijf(e) {
-  let slots = regels.buildSlotsFromDex(e);
-  if (!(e.segments && e.segments.length) && e.layout) {
-    const a = regels.arrangeSlots(slots, e.layout);
-    if (a) slots = a;
-  }
-  if (slots.length === 16) slots = slots.flatMap((s) => Array.from({ length: 6 }, () => ({ ...s })));
-  return slots;
-}
+// Precies zoals de engine ze opbouwt (applyDex() → laadDex()).
+const { UNIT_DEFS } = Schijf.laadDex(dex);
+const schijf = (e) => UNIT_DEFS[e.id].slots;
 
 // Kansverdeling van het vak waarop de wijzer uitkomt, met de effecten die
 // runCombat() vóór resolve() toepast: Scherpschutter, Vuurwervel en kaarten.

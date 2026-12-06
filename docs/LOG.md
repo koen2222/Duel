@@ -2,6 +2,19 @@
 
 Nieuwste bovenaan. Formaat: datum — wie — wat.
 
+## 2026-12-06 — Claude — regels los van het scherm, stap 1 (#9)
+- #3 (PR #30) samengevoegd en live gecontroleerd: de engine in de browser is teken voor teken het oude `engine.js`, en de rooktest op de live site is geslaagd.
+- #9 stap 1: nieuwe map `src/regels/` met ES-modules zonder DOM.
+  - `bord.js`: punten, lijnen en buren.
+  - `schijf.js`: vakken uit de dex (`laadDex`), statussen op de schijf, Verwarring, `resolve` en level-up.
+  - De engine gebruikt ze via `Regels` en houdt doorgeefluiken met de oude namen. `tools/balans.mjs` en `test/online.mjs` importeren ze rechtstreeks.
+- Getest:
+  - Nieuwe unit-tests: `npm test`, 19 tests in `test/regels/`. Ze draaien ook in GitHub Actions.
+  - Gelijkheidscheck van de modules tegen de functies uit de oude engine: 194.599 vergelijkingen, geen verschil. Dat dekt alle 151 schijven, alle paren van vakken, alle statuscombinaties en level-ups.
+  - Rooktest, online-test en `tools/balans.mjs` (dezelfde tabellen) zijn geslaagd.
+- Ontdekt: van een eigen startpunt naar het vijandelijke doel is het 6 stappen, niet 7 zoals een oud commentaar zei. Dat komt door de doel-diagonalen uit sessie 26. Het staat nu als test vast.
+- Volgende stap (#9 stap 2): de zetten (`legalMoves`, `deployTargets`, `standplaatsVoor`, `effMP`, omsingelen) als pure functies met de staat als parameter.
+
 ## 2026-10-22 — Claude — engine in delen (#3)
 - #24 (PR #29) samengevoegd en live gecontroleerd: nieuwe paden werken, geen 404's, rooktest op de live site geslaagd. Online spelen live getest via de openbare PeerJS-server: 3 van de 3 kamers verbonden.
 - #3: `src/engine.js` opgesplitst in 23 delen in `src/engine/`: bord, figuren, kaarten, profiel, taal, audio, online, staat, schermen, tekenen, effecten, zetten en beurt, gevecht, AI, enz. `src/main.js` plakt ze op volgorde van bestandsnaam aan elkaar; `tools/engine.mjs` doet hetzelfde voor Node (`tools/balans.mjs`, `test/online.mjs`). Overzicht en werkafspraken staan in `src/engine/README.md`.
