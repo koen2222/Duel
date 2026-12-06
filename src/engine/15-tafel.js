@@ -28,6 +28,11 @@ function renderPlateCards() {
     el('rect', { x:-CW/2+2, y:-CH/2+4, width:CW, height:CH, rx:7, fill:'rgba(0,0,0,0.45)' }, card);
     el('rect', { x:-CW/2, y:-CH/2, width:CW, height:CH, rx:7, fill:'url(#gCardFace)', stroke: sel ? '#fde047' : 'rgba(255,220,170,0.85)', 'stroke-width': sel ? 3 : 1.8 }, card);
     el('rect', { x:-CW/2+3.5, y:-CH/2+3.5, width:CW-7, height:CH-7, rx:5, fill:'none', stroke:'rgba(255,255,255,0.22)', 'stroke-width':1 }, card);
+    // Soortbalk en kosten, net als op de grote kaart (zie 15a-kaartviewer.js)
+    el('path', { d:`M ${-CW/2+2.5} ${-CH/2+9} V ${-CH/2+6} Q ${-CW/2+2.5} ${-CH/2+2.5} ${-CW/2+6} ${-CH/2+2.5} H ${CW/2-6} Q ${CW/2-2.5} ${-CH/2+2.5} ${CW/2-2.5} ${-CH/2+6} V ${-CH/2+9} Z`, fill:kaartSoort(key).kleur, opacity:0.9 }, card);
+    el('circle', { cx:CW/2-7, cy:-CH/2+7, r:5.2, fill:'#f5c542', stroke:'#7a4a0e', 'stroke-width':1 }, card);
+    const kt = el('text', { x:CW/2-7, y:-CH/2+9.4, 'font-size':7, 'text-anchor':'middle', fill:'#2a1a06', 'font-weight':'900', 'font-family':"'Fredoka', sans-serif" }, card);
+    kt.textContent = p.cost;
     // Icoon van de plate, midden op de kaart
     const ico = document.createElementNS(SVG_NS, 'g');
     const isz = n <= 4 ? 20 : 24;
@@ -40,8 +45,20 @@ function renderPlateCards() {
       const t = el('text', { x:0, y:18, 'font-size':6.6, 'text-anchor':'middle', fill:'#3b2a12', 'font-family':"'Fredoka', sans-serif", 'font-weight':'700' }, card);
       t.textContent = plateName(key).length > 10 ? plateName(key).slice(0, 9) + '.' : plateName(key);
     }
-    card.addEventListener('click', (e) => { e.stopPropagation(); onPlateTap(i); });
+    // Tik = de kaart vouwt open (bekijken, dan pas spelen)
+    card.addEventListener('click', (e) => { e.stopPropagation(); kaartGetikt(player, i, card); });
   });
+  // De kaarten van de tegenstander: in hotseat zitten jullie aan hetzelfde
+  // scherm, dus dan mag je ze gewoon bekijken. Solo en online blijven ze dicht.
+  const stapel = svg.querySelector('g.foe-cards');
+  if (stapel) {
+    stapel.style.cursor = 'pointer';
+    stapel.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (state.mode === 'hotseat') openKaartViewer(foe, 0, stapel);
+      else toast(tr('De kaarten van je tegenstander zie je pas als hij ze speelt', 'You only see your opponent’s plates when they play them'));
+    });
+  }
 }
 
 function renderBench() {
@@ -127,8 +144,15 @@ function renderTurnBanner() {
   document.getElementById('turn-actions').textContent = `${state.actionsLeft} ${isEn() ? (state.actionsLeft===1?'ACTION':'ACTIONS') : ('ACTIE' + (state.actionsLeft===1?'':'S'))}`;
   const endBtn = document.getElementById('btn-end-turn');
   const bar = document.querySelector('.action-bar');
-  if (bar) bar.classList.toggle('auto-end', !!S('autoEndTurn'));
-  if (endBtn) endBtn.style.display = S('autoEndTurn') || !magHandelen() ? 'none' : '';
+  // Na een stap met MP over: de knop wordt "Niet aanvallen", ook als de beurt
+  // normaal vanzelf eindigt — anders kun je de aanval niet overslaan.
+  const keuze = !!state.naZet && magHandelen() && !state.over;
+  if (bar) bar.classList.toggle('auto-end', !!S('autoEndTurn') && !keuze);
+  if (endBtn) {
+    endBtn.style.display = keuze ? '' : (S('autoEndTurn') || !magHandelen() ? 'none' : '');
+    endBtn.textContent = keuze ? tr('Niet aanvallen', 'Don’t attack') : t('hud.end');
+    endBtn.classList.toggle('skip-attack', keuze);
+  }
   paintClocks();
 }
 
@@ -146,7 +170,7 @@ function renderPlates() {
     const c = document.createElement('div');
     c.className = 'plate-chip' + (state.pendingPlate && state.pendingPlate.idx === idx && mine ? ' selected' : '') + ((!mine || state.plateUsed) ? ' disabled' : '');
     c.innerHTML = `<div style="display:flex;align-items:center;gap:6px;">${plateIcon(key, 20)}<b>${plateName(key)}</b></div><span>${plateDesc(key)}</span>`;
-    c.addEventListener('click', () => { if (mine) onPlateTap(idx); });
+    c.addEventListener('click', () => kaartGetikt(player, idx, c));
     div.appendChild(c);
   });
 }
@@ -169,6 +193,7 @@ function onPlateTap(idx) {
   if (state.over || state.locked || !magHandelen()) return;
   const player = state.turn;
   if (state.plateUsed) { toast(tr('Al een plate gebruikt deze beurt', 'Already used a plate this turn')); return; }
+  if (state.naZet) { sfx('denied'); toast(tr('Je hebt al bewogen — een kaart speel je vóór je zet', 'You already moved — plates are played before your move')); return; }
   if (state.pendingPlate && state.pendingPlate.idx === idx) { state.pendingPlate = null; state.legalTargets = new Set(); renderAll(); return; }
   const key = state.plates[player][idx]; const pl = PLATES[key];
   if (pl.target === 'none') {

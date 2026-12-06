@@ -72,7 +72,7 @@ function vraagEvolutie(u) {
 
 let toastT; function toast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2000); }
 
-document.getElementById('btn-end-turn').addEventListener('click', () => { if (magHandelen()) endTurn(); });
+document.getElementById('btn-end-turn').addEventListener('click', () => { if (!magHandelen()) return; if (state.naZet) naZetKlaar(); else endTurn(); });
 let pauseWasLocked = false;
 function openPause() {
   if (!state || state.over) { goHome(); return; }

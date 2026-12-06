@@ -17,9 +17,10 @@ Andere manieren om te winnen:
 Per beurt **één actie** (`actionsLeft = 1`), en daarvóór eventueel **één kaart**:
 - **Inzetten**: een figuur van de zijlijn op een vrij eigen startpunt zetten; hij mag direct doorlopen met MP − 1 stappen over vrije punten.
 - **Bewegen**: maximaal MP stappen langs lijnen, niet over/op figuren (behalve abilities als Sluipen/Vleugelslag).
-- **Aanvallen**: lopen (binnen MP) naar een punt naast een vijand en dan vechten — samen één actie. Staat de vijand al naast je, dan vecht je meteen.
+- **Aanvallen**: lopen (binnen MP) naar een punt naast een vijand en dan vechten — samen één actie. Staat de vijand al naast je, dan vecht je meteen. De aanval zelf kost één stap (je loopt de vijand in).
+- **Aanvallen na een stap** (sinds 2026-12-06): loop je naar een leeg punt en heb je daarna nog MP over, dan mag je met die rest nog aanvallen (`state.naZet`). Je bereik is daarmee precies hetzelfde als in één keer; je kiest alleen zelf de route en de standplaats. Kaarten en inzetten kunnen dan niet meer. Vijanden die je kunt aanvallen krijgen een rood vizier.
 - **MP**: nooit meer dan 3, ook met bonussen (`effMP`). De **allereerste zet van het potje** heeft MP − 1 (minimaal 1).
-- **Kaart**: één per beurt. Kaarten met "Beurt voorbij" kosten je actie.
+- **Kaart**: één per beurt. Kaarten met "Beurt voorbij" kosten je actie. Een tik op een kaart opent hem eerst (bekijken); spelen gaat met de knop "Speel kaart".
 Standaard eindigt de beurt automatisch na je actie (`autoEndTurn`).
 
 ## Gevecht

@@ -32,6 +32,7 @@ en houdt dunne doorgeefluiken met de oude namen, zoals
 | `13-tekenen.js` | het bord tekenen (SVG): figuren (`unitGroup`), statusbadges, `renderBoard()`, zijlijn, kaarten van de tegenstander |
 | `14-effecten.js` | aanvalsanimaties en de klap tussen twee figuren |
 | `15-tafel.js` | kaarten op tafel, zijlijn en P.C. tekenen, beurtbalk, kaart kiezen (`onPlateTap`) |
+| `15a-kaartviewer.js` | kaart bekijken: de grote speelkaart (`kaartHTML`), de kaart vouwt open, hand doorbladeren, "Speel kaart" (`openKaartViewer`, `kaartGetikt`) |
 | `16-kaartanimatie.js` | een kaart spelen (`usePlate`), inslagen en kraters op het bord |
 | `17-inzet-invoer.js` | inzetpoort en effecten, `renderAll()`, tikken op het bord en op figuren, lopen (`moveUnit`) |
 | `18-zetten-beurt.js` | figuurinfo, inzetten (`doDeploy`), omsingelen (`checkSurround`), `endTurn()`; de zetregels (`effMP`, `deployTargets`, `legalMoves`, `standplaatsVoor`, `hasAnyAction`, …) geven door aan `src/regels/zetten.js` |

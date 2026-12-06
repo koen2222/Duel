@@ -350,6 +350,23 @@ function drawSpawn(svg, cx, cy, scale, owner) {
   }
 }
 
+// Rood vizier om een vijand die je kunt aanvallen: een ring rond de sokkel
+// (onder het figuur) en vier hoekhaken eromheen (erboven).
+function tekenVizier(g) {
+  const ring = document.createElementNS(SVG_NS, 'g');
+  ring.setAttribute('class', 'vizier-ring');
+  el('ellipse', { cx:0, cy:6, rx:33, ry:14, class:'vizier-gloed' }, ring);
+  el('ellipse', { cx:0, cy:6, rx:31, ry:13, class:'vizier-lijn' }, ring);
+  g.insertBefore(ring, g.firstChild);
+  const haken = el('g', { class:'vizier-haken' }, g);
+  for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    const x = 33 * sx, y = sy < 0 ? -70 : 20;
+    el('path', { d:`M ${x} ${y - 11 * sy} L ${x} ${y} L ${x - 11 * sx} ${y}` }, haken);
+  }
+  // Pijltje boven het hoofd: "deze"
+  el('path', { d:'M -7 -84 L 7 -84 L 0 -75 Z', class:'vizier-pijl' }, haken);
+}
+
 function renderBoard() {
   const svg = document.getElementById('board'); svg.innerHTML = BOARD_DEFS;
   const wrap = document.querySelector('.board-wrap');
@@ -421,6 +438,11 @@ function renderBoard() {
     g.addEventListener('click', () => onNodeTap(key));
   }
   const gUnits = el('g', {}, svg);
+  // Welke vijanden kan de geselecteerde figuur NU aanvallen? Die krijgen een
+  // rood vizier, zodat je ziet dat je ze (nog) haalt — ook na een stap.
+  const aanvalbaar = new Set();
+  const aanvaller = !state.pendingPlate && state.selected && state.units[state.selected];
+  if (aanvaller) for (const t of state.legalTargets) { const o = unitAt(t); if (o && o.owner !== aanvaller.owner) aanvalbaar.add(o.uid); }
   for (const u of Object.values(state.units)) {
     if (!u.node || state.animating === u.uid) continue; const n = NODES[u.node];
     const g = unitGroup(u);
@@ -429,7 +451,8 @@ function renderBoard() {
       el('polygon', { points:'-34,-10 -22,-2 -34,6', class:'sel-marker' }, g);
       el('polygon', { points:'34,-10 22,-2 34,6', class:'sel-marker' }, g);
     }
-    g.setAttribute('class', 'unit-fig' + (state.selected===u.uid?' selected':'') + (RARITY[u.defKey]==='R'?' fig-rare':''));
+    if (aanvalbaar.has(u.uid)) tekenVizier(g);
+    g.setAttribute('class', 'unit-fig' + (state.selected===u.uid?' selected':'') + (aanvalbaar.has(u.uid)?' aanvalbaar':'') + (RARITY[u.defKey]==='R'?' fig-rare':''));
     g.setAttribute('transform', `translate(${n.x},${n.y}) scale(${depthScale(n.y).toFixed(3)})`);
     g.setAttribute('data-uid', u.uid);
     bindUnitGestures(g, u.uid);
@@ -441,6 +464,8 @@ function renderBoard() {
       glow.classList.add('active');
       const mover = state.units[state.selected] || (state.pendingDeploy && state.units[state.pendingDeploy]);
       if (mover && wouldSurround(mover, t).length) glow.classList.add('surround');
+      const o = aanvaller && unitAt(t);
+      if (o && aanvalbaar.has(o.uid)) glow.classList.add('aanval');
     }
   }
   const mover = state.units[state.selected] || (state.pendingDeploy && state.units[state.pendingDeploy]);

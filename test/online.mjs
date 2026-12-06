@@ -118,6 +118,12 @@ async function overlays(p) {
 // Eén zet van de speler die aan de beurt is (via dezelfde functies als een tik)
 const zet = (p, metKaart) => p.evaluate((metKaart) => {
   const s = window.__rondelQA.state;
+  // Stap gezet met MP over: meestal nog aanvallen, anders stoppen ('klaar')
+  if (s.naZet) {
+    const doelen = [...s.legalTargets];
+    if (doelen.length && Math.random() < 0.7) { onNodeTap(doelen[0]); return 'aanval-na-stap'; }
+    naZetKlaar(); return 'klaar';
+  }
   if (metKaart && !s.plateUsed && s.plates.p1.length) {
     onPlateTap(Math.floor(Math.random() * s.plates.p1.length));
     for (let i = 0; i < 3 && s.pendingPlate; i++) {
@@ -136,6 +142,17 @@ const zet = (p, metKaart) => p.evaluate((metKaart) => {
     if (s.locked || s.actionsLeft <= 0 || s.over) return 'kaart';
   }
   const mine = Object.values(s.units).filter((u) => u.owner === 'p1');
+  // Soms eerst een stap naar een leeg punt naast een vijand: dan volgt de
+  // keuze 'aanvallen na de stap' of 'klaar' (state.naZet) en gaat die ook online.
+  if (Math.random() < 0.45) for (const u of mine.filter((u) => u.node && !u.status.includes('wait') && !u.status.includes('sleep'))) {
+    const mp = effMP(u);
+    for (const t of legalMoves(u)) {
+      if (unitAt(t)) continue;
+      const pad = bfs(u.node, t, canPhase(u)); if (!pad) continue;
+      const rest = mp - (pad.length - 1);
+      if (rest > 0 && Object.values(s.units).some((o) => o.owner === 'p2' && o.node && (bfs(t, o.node) || []).length === 2)) { onUnitTap(u.uid); onNodeTap(t); return 'stap'; }
+    }
+  }
   for (const u of mine.filter((u) => u.node && !u.status.includes('wait') && !u.status.includes('sleep'))) for (const t of legalMoves(u)) { const o = unitAt(t); if (o && o.owner === 'p2') { onUnitTap(u.uid); onNodeTap(t); return 'aanval'; } }
   for (const uid of s.bench.p1) { const u = s.units[uid]; if (u.status.includes('wait')) continue; const ts = [...deployTargets(u)]; if (ts.length) { ts.sort((a, b) => distTo(a, 'G2') - distTo(b, 'G2')); onBenchTap(uid); onNodeTap(ts[0]); return 'inzet'; } }
   for (const u of mine.filter((u) => u.node && !u.status.includes('wait') && !u.status.includes('sleep'))) { const ms = [...legalMoves(u)].filter((t) => !unitAt(t)); if (ms.length) { ms.sort((a, b) => distTo(a, 'G2') - distTo(b, 'G2')); onUnitTap(u.uid); onNodeTap(ms[0]); return 'zet'; } }

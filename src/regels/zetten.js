@@ -53,11 +53,13 @@ export function deployTargets(state, defs, u) {
   return out;
 }
 
-export function legalMoves(state, defs, u) {
+// `budget` (optioneel): rekenen met minder MP dan effMP — na een stap is dat
+// wat er nog over is (zie aanvalsDoelen).
+export function legalMoves(state, defs, u, budget) {
   if (u.status.includes('wait') || u.status.includes('sleep')) return new Set();
   const frozen = u.status.includes('frozen');
   const phase = canPhase(defs, u);   // Sluipen/Vleugelslag: dwars door bezette punten
-  const mp = effMP(state, defs, u);
+  const mp = budget ?? effMP(state, defs, u);
   const out = new Set(), seen = new Map([[u.node, 0]]), q = [[u.node, 0]];
   while (q.length) {
     const [n, d] = q.shift(); if (d >= mp) continue;
@@ -83,8 +85,8 @@ export function legalMoves(state, defs, u) {
 
 // Het dichtstbijzijnde punt (binnen MP, met dezelfde loopregels als
 // legalMoves) naast `doel` waar u kan staan om aan te vallen; null als dat niet kan.
-export function standplaatsVoor(state, defs, u, doel) {
-  const phase = canPhase(defs, u), mp = effMP(state, defs, u);
+export function standplaatsVoor(state, defs, u, doel, budget) {
+  const phase = canPhase(defs, u), mp = budget ?? effMP(state, defs, u);
   const seen = new Set([u.node]), q = [[u.node, 0]];
   while (q.length) {
     const [n, d] = q.shift();
@@ -98,6 +100,15 @@ export function standplaatsVoor(state, defs, u, doel) {
     }
   }
   return null;
+}
+
+// Aanvallen na een stap: welke vijanden haalt u nog met `budget` MP? Een
+// aanval kost één stap (je loopt de vijand in), dus met 1 MP over alleen een
+// vijand die al naast je staat. Zelfde loopregels als legalMoves.
+export function aanvalsDoelen(state, defs, u, budget) {
+  const out = new Set();
+  for (const k of legalMoves(state, defs, u, budget)) { const o = unitAt(state, k); if (o && o.owner !== u.owner) out.add(k); }
+  return out;
 }
 
 // Kortste pad van start naar end (lijst van punten), om bezette punten heen
