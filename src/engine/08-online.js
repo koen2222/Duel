@@ -32,7 +32,7 @@ const Online = {
   eigenTeam: null,     // ons team zoals naar de tegenstander gestuurd
   tegen: null,         // team van de tegenstander: { units, plates, evos, levels }
   ikBegin: true,
-  rng: null,           // gedeelde toevalsbron voor spin()
+  zaad: null,          // startgetal van de gedeelde toevalsbron (Spel.rng, zie 09-staat.js)
   wachtrij: [],        // zetten van de tegenstander die nog moeten worden afgespeeld
   evoAntwoorden: [],   // evolutiekeuzes van de tegenstander die al binnen zijn
   evoWachter: null,    // vraagEvolutie() voor een figuur van de tegenstander wacht hierop
@@ -46,16 +46,7 @@ function kijkVanuitP1() { return !!state && (state.mode === 'solo' || state.mode
 function magHandelen() { return !isOnline() || Online.afspelen || state.turn === 'p1'; }
 
 // Mulberry32: klein, snel en op elke browser gelijk.
-function maakRng(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6D2B79F5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+function maakRng(seed) { return Regels.maakRng(seed); }   // src/regels/toeval.js
 
 // Spiegelen tussen de twee kanten: punt (kolom, rij) ↔ (6 − kolom, 4 − rij);
 // figuur u1–u6 (het eigen team, eerst aangemaakt) ↔ u7–u12.
@@ -81,7 +72,7 @@ function onlineStart({ seed, ikBegin, tegen }) {
   const geldig = tegen && Array.isArray(tegen.units) && tegen.units.length === 6 && tegen.units.every(k => UNIT_DEFS[k])
     && Array.isArray(tegen.plates) && tegen.plates.every(k => PLATES[k]);
   if (!geldig) { toast(tr('Het team van de tegenstander klopt niet', 'The opponent’s team is invalid')); goHome(); return; }
-  Object.assign(Online, { tegen, ikBegin, rng: maakRng(seed), wachtrij: [], evoAntwoorden: [], evoWachter: null, afspelen: false });
+  Object.assign(Online, { tegen, ikBegin, zaad: seed >>> 0, wachtrij: [], evoAntwoorden: [], evoWachter: null, afspelen: false });
   currentMode = 'online';
   startGame();
 }

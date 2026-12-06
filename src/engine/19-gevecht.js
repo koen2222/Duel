@@ -162,7 +162,7 @@ function markeerSlot(svgId, idx) {
 function spin(svgId, ms) {
   return new Promise(res => {
     const svg = document.getElementById(svgId);
-    const idx = Math.floor((isOnline() && Online.rng ? Online.rng() : Math.random()) * SLOT_COUNT);
+    const idx = Math.floor(Spel.rng() * SLOT_COUNT);   // de regel-toevalsbron van dit potje (09-staat.js)
     // Animatie-instelling: 'uit' toont het resultaat meteen, 'snel' halveert.
     if (animOff()) {
       svg.style.transition = 'none';

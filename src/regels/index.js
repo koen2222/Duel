@@ -5,3 +5,4 @@ export * from './bord.js';
 export * from './schijf.js';
 export * from './zetten.js';
 export * from './acties.js';
+export * from './toeval.js';

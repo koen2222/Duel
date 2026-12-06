@@ -10,6 +10,7 @@ AI en online, en later een scheidsrechter-server (`docs/ONLINE.md`, optie C).
 | `schijf.js` | vakken uit de dex (`laadDex`), statussen op de schijf (`applyStatus`), Verwarring (`nextAttackIndex`), de uitkomst van een botsing (`resolve`), level-up (`levelSlotBoost`) |
 | `zetten.js` | MP (`effMP`), inzetten (`deployTargets`), lopen en aanvallen (`legalMoves`, `standplaatsVoor`, beide met een optioneel MP-budget), aanvallen na een stap (`aanvalsDoelen`), kortste pad (`bfs`), omsingelen (`isOmsingeld`, `wouldSurround`), lockout (`hasAnyAction`) — met de staat en de figuurdata (`defs`) als parameter |
 | `acties.js` | zetten uitvoeren: `beslis(staat, defs, actie)` geeft een lijst gebeurtenissen (`inzet`, `loop`, `naZet`, `naZetKlaar`, `aura`, `status`, `actieGedaan`, `ko`, `beurtWissel`, `einde`), `pasToe` past er één toe, `applyAction` doet beide. Nu voor inzetten, lopen (met aanvallen na een stap) en einde beurt; gevechten en kaarten volgen |
+| `toeval.js` | `maakRng(zaad)`: de toevalsbron van een potje (waar de schijf stopt). Zelfde zaad + zelfde zetten = hetzelfde potje |
 | `index.js` | zet alles bij elkaar |
 
 ## Afspraken
