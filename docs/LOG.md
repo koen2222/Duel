@@ -2,6 +2,21 @@
 
 Nieuwste bovenaan. Formaat: datum — wie — wat.
 
+## 2026-12-06 — Claude — regels los van het scherm, stap 3 (#9)
+- Stap 2 (PR #32) samengevoegd en live gecontroleerd. De omsingel-hint werkt nu ook op de live site.
+- Stap 3: `src/regels/acties.js`, met `beslis(staat, defs, actie)`, `pasToe` en `applyAction` voor inzetten, lopen en einde beurt.
+  - `beslis` geeft een lijst gebeurtenissen: `inzet`, `loop`, `aura`, `status`, `actieGedaan`, `ko`, `beurtWissel`, `einde`.
+  - De engine voert zetten nu voor speler, computer en online via `voerUit()` uit: de regels beslissen, het scherm speelt de gebeurtenissen af met de bekende animaties.
+  - `doDeploy` en `onDeployComplete` zijn weg, en de computer heeft geen eigen kopie meer van inzetten en lopen.
+  - `endTurn`, `koUnit`, `markWait` en de toestand van `endMatch` gaan via dezelfde regels.
+  - Gevechten en kaarten lopen nog via de oude weg (stap 4).
+- Nieuw: `test/opnemen.mjs` neemt potjes op uit de echte engine. `test/regels/acties.test.mjs` speelt 3 opgenomen potjes na. Daarnaast 10 tests voor zeldzame gevallen (omsingelen, Bergvast, Afschudden, gif na P.C., lockout).
+- Gecontroleerd dat het spel niet verandert:
+  - 10 hotseat-potjes en 5 solo-potjes tegen de computer, met hetzelfde zaad gespeeld in de oude en de nieuwe build, gaven byte voor byte dezelfde opname. Dat zijn alle zetten, gevechten en evoluties.
+  - De pure regels spelen 429 opgenomen zetten exact na.
+  - Rooktest en online-test zijn geslaagd.
+- Gevonden tijdens het opnemen: de keuze van de opnemer om wel of niet te evolueren was niet vast. Dat is opgelost: hetzelfde zaad geeft nu altijd hetzelfde potje.
+
 ## 2026-12-06 — Claude — regels los van het scherm, stap 2 (#9)
 - Stap 1 (PR #31) samengevoegd en live gecontroleerd: geen fouten, rooktest op de live site geslaagd.
 - Stap 2: `src/regels/zetten.js` met de zetregels als pure functies, met de staat en de figuurdata als parameter:

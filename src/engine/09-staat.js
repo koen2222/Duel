@@ -66,17 +66,10 @@ function applyCondition(u, st) {
   u.status.push(st);
 }
 
-function markWait(u) {
-  if (!u.status.includes('wait')) u.status.push('wait');
-  u.waitTurn = (state && state.turnN) || 0;
-}
+// Wacht en KO: src/regels/acties.js (één regel voor gevechten, kaarten en beurtwissel).
+function markWait(u) { Regels.markWait(state, u); }
 
-function koUnit(u) {
-  u.node = null; u.status = [];
-  // Bergvast: sla het P.C. over, direct terug naar de bank met Wacht
-  if (abilityOf(u) === 'mountain') { markWait(u); state.bench[u.owner].push(u.uid); return; }
-  state.hc[u.owner].push(u.uid);
-}
+function koUnit(u) { Regels.pasToe(state, UNIT_DEFS, { e: 'ko', uid: u.uid }); }
 
 let deckSel = { units: [], plates: [], evos: {} };
 let deckStage = 'p1';      // hotseat: eerst P1, dan P2

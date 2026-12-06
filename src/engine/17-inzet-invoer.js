@@ -316,10 +316,10 @@ function onNodeTap(nodeKey) {
   if (state.pendingPlate && state.pendingPlate.stage === 2) { usePlate(state.turn, state.pendingPlate.idx, state.pendingPlate.uid, nodeKey); return; }
   if (state.pendingPlate) return;
   if (state.pendingDeploy) {
-    state.locked = true; const uid = state.pendingDeploy; const u = state.units[uid];
+    state.locked = true; const uid = state.pendingDeploy;
     meldZet({ t: 'inzet', uid, punt: nodeKey });
     state.pendingDeploy = null; state.legalTargets = new Set();
-    doDeploy(u, nodeKey).then(() => { state.actionsLeft--; state.locked = false; afterAction(); });
+    voerUit({ t: 'inzet', uid, punt: nodeKey });
     return;
   }
   if (state.selected) {
@@ -336,10 +336,7 @@ function onNodeTap(nodeKey) {
       return;
     }
 
-    moveUnit(u, nodeKey).then(() => { 
-      const goal = NODES[nodeKey]; if (goal.type==='goal' && goal.owner !== u.owner) { endMatch(u.owner, 'goal'); return; } 
-      state.selected = null; state.legalTargets = new Set(); state.actionsLeft--; state.locked = false; afterAction(); 
-    });
+    voerUit({ t: 'zet', uid: u.uid, punt: nodeKey });
   }
 }
 

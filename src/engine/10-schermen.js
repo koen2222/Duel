@@ -464,7 +464,8 @@ function endReasonText(winner, kind) {
 function endMatch(winner, kind) {
   if (state.over) return;   // dubbele triggers (klok + zet) afvangen
   const msg = endReasonText(winner, kind);
-  state.over = true; stopClock(); clearSpinTicks();
+  Regels.pasToe(state, UNIT_DEFS, { e: 'einde', winnaar: winner, soort: kind });   // over, winnaar, eindeSoort
+  stopClock(); clearSpinTicks();
   let gain = 0;
   if (state.mode === 'solo') {
     gain = winner === 'p1' ? WIN_CREDITS : LOSS_CREDITS;
