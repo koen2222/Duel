@@ -4,10 +4,10 @@
 // kaarten." Een kaart verdwijnt dus niet stilletjes uit je hand: hij vliegt
 // naar voren, licht op met z'n eigen kleur, en spat uiteen op het doelwit.
 // ==========================================
-// Waar ligt de kaart nu? Bij jezelf is dat de waaier rechtsonder, bij de
-// tegenstander het stapeltje met de rug omhoog linksboven.
+// Waar ligt de kaart nu? Bij wie er kijkt is dat de open waaier, bij de ander
+// het stapeltje met de rug omhoog; elk aan de eigen kant van de tafel.
 function kaartBronRect(player, idx) {
-  const kijker = kijkVanuitP1() ? 'p1' : state.turn;
+  const kijker = kaartKijker();
   if (player === kijker) {
     const lijst = document.querySelectorAll('#board g.plate-card');
     const e = lijst[idx] || lijst[lijst.length - 1];

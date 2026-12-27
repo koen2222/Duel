@@ -1,25 +1,31 @@
 // ===== Plates als KAARTEN op tafel (Duel-look) =====
 // In Duel liggen je support-kaarten rechtsonder naast het veld. Hier tekenen we
 // ze in de bord-SVG zelf, licht gewaaierd, met het icoon en de naam erop.
+// Elke speler heeft zijn kaarten aan zijn eigen kant van de tafel, net als zijn
+// zijlijn en P.C.: speler 1 rechtsonder, speler 2 linksboven (#37). Open liggen
+// de kaarten van wie er kijkt (solo en online speler 1, hotseat wie aan de
+// beurt is); die van de ander liggen dicht.
 function renderPlateCards() {
   const svg = document.getElementById('board');
-  const player = kijkVanuitP1() ? 'p1' : state.turn;
+  const player = kaartKijker();
   const foe = player === 'p1' ? 'p2' : 'p1';
-  renderFoeCards(svg, (state.plates[foe] || []).length);
+  renderFoeCards(svg, (state.plates[foe] || []).length, foe);
   const plates = state.plates[player] || [];
   const g = el('g', { class:'plate-cards' }, svg);
   const n = plates.length;
-  const CW = 40, CH = 56, BY = 796;
+  const boven = player === 'p2';   // alleen in hotseat: speler 2 is aan de beurt
+  const CW = 40, CH = 56, BY = boven ? 72 : 796, MX = boven ? 96 : 452;
   // De waaier schaalt mee met het aantal kaarten (je mag er nu tot acht hebben)
-  // en blijft altijd binnen de rechterhelft van het bord.
+  // en blijft altijd in de eigen hoek van het bord.
   const step = n <= 1 ? 0 : Math.min(30, 108 / (n - 1));
-  const BX = 452 - ((n - 1) * step) / 2;
+  const BX = MX - ((n - 1) * step) / 2;
   plates.forEach((key, i) => {
     const p = PLATES[key];
     const sel = state.pendingPlate && state.pendingPlate.idx === i;
-    // Waaier: van -11° links naar +11° rechts, midden iets omhoog
-    const rot = n <= 1 ? 0 : -11 + (22 * i) / (n - 1);
-    const dx = i * step, dy = -Math.abs((n - 1) / 2 - i) * 3;
+    // Waaier: onder van -11° links naar +11° rechts, de buitenste kaarten iets
+    // omhoog; boven het spiegelbeeld daarvan (gewaaierd naar het bord toe)
+    const rot = n <= 1 ? 0 : (boven ? -1 : 1) * (-11 + (22 * i) / (n - 1));
+    const dx = i * step, dy = (boven ? 1 : -1) * Math.abs((n - 1) / 2 - i) * 3;
     const card = el('g', {
       class: 'plate-card' + (sel ? ' sel' : '') + (state.plateUsed ? ' spent' : ''),
       transform: `translate(${BX + dx},${BY + dy}) rotate(${rot})`,

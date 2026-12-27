@@ -311,6 +311,9 @@ const BOARD_DEFS = `
   <linearGradient id="gCardBack" x1="0" y1="0" x2="0" y2="1">
     <stop offset="0%" stop-color="#7f1d1d"/><stop offset="55%" stop-color="#5b1414"/><stop offset="100%" stop-color="#380c0c"/>
   </linearGradient>
+  <linearGradient id="gCardBackP1" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#1e3a8a"/><stop offset="55%" stop-color="#172554"/><stop offset="100%" stop-color="#0b1533"/>
+  </linearGradient>
   <linearGradient id="gCardFace" x1="0" y1="0" x2="0" y2="1">
     <stop offset="0%" stop-color="#fdf6e3"/><stop offset="55%" stop-color="#e8d9b5"/><stop offset="100%" stop-color="#c9b189"/>
   </linearGradient>
@@ -511,25 +514,30 @@ function benchSlot(player, i) {
   return { x, y, scale };
 }
 
-// De kaarten van je tegenstander liggen met de rug omhoog linksboven — je ziet
-// dus WEL hoeveel hij er nog heeft, maar niet welke. Precies zoals in Duel.
-function renderFoeCards(svg, n) {
+// De kaarten van de ander liggen met de rug omhoog aan zijn eigen kant van de
+// tafel: speler 2 linksboven, speler 1 rechtsonder (dat laatste alleen in
+// hotseat, in de beurt van speler 2). Je ziet dus WEL hoeveel hij er nog heeft,
+// maar niet welke. Precies zoals in Duel.
+function renderFoeCards(svg, n, player = 'p2') {
   if (!n) return;
+  const p1 = player === 'p1';
   const g = el('g', { class:'foe-cards' }, svg);
-  const CW = 34, CH = 48, BY = 72;
+  const CW = 34, CH = 48, BY = p1 ? 796 : 72, MX = p1 ? 452 : 96;
   const step = n <= 1 ? 0 : Math.min(24, 90 / (n - 1));
-  const BX = 96 - ((n - 1) * step) / 2;
+  const BX = MX - ((n - 1) * step) / 2;
   for (let i = 0; i < n; i++) {
-    const rot = n <= 1 ? 0 : 11 - (22 * i) / (n - 1);
+    // Gewaaierd naar het bord toe (onder het spiegelbeeld van boven)
+    const rot = n <= 1 ? 0 : (p1 ? -1 : 1) * (11 - (22 * i) / (n - 1));
     const card = el('g', { transform:`translate(${BX + i * step},${BY}) rotate(${rot})` }, g);
     el('rect', { x:-CW/2+2, y:-CH/2+3, width:CW, height:CH, rx:5, fill:'rgba(0,0,0,0.45)' }, card);
-    el('rect', { x:-CW/2, y:-CH/2, width:CW, height:CH, rx:5, fill:'url(#gCardBack)', stroke:'rgba(255,180,180,0.7)', 'stroke-width':1.5 }, card);
+    el('rect', { x:-CW/2, y:-CH/2, width:CW, height:CH, rx:5, fill: p1 ? 'url(#gCardBackP1)' : 'url(#gCardBack)', stroke: p1 ? 'rgba(180,200,255,0.7)' : 'rgba(255,180,180,0.7)', 'stroke-width':1.5 }, card);
     el('rect', { x:-CW/2+3, y:-CH/2+3, width:CW-6, height:CH-6, rx:3.5, fill:'none', stroke:'rgba(255,255,255,0.16)', 'stroke-width':1 }, card);
     // Sober ruggetje: een ruit met een streep, geen informatie
     el('path', { d:'M 0 -9 L 7 0 L 0 9 L -7 0 Z', fill:'none', stroke:'rgba(255,255,255,0.35)', 'stroke-width':1.4 }, card);
     el('circle', { cx:0, cy:0, r:2.2, fill:'rgba(255,255,255,0.30)' }, card);
   }
-  const t = el('text', { x:96, y:114, 'font-size':9, 'text-anchor':'middle', fill:'rgba(255,220,220,0.75)', 'font-family':"'Fredoka', sans-serif" }, g);
+  // Het aantal staat aan de kant van het bord
+  const t = el('text', { x:MX, y: p1 ? BY - 38 : BY + 42, 'font-size':9, 'text-anchor':'middle', fill: p1 ? 'rgba(220,230,255,0.75)' : 'rgba(255,220,220,0.75)', 'font-family':"'Fredoka', sans-serif" }, g);
   t.textContent = `${n} kaart${n === 1 ? '' : 'en'}`;
 }
 

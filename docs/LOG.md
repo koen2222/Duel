@@ -2,6 +2,14 @@
 
 Nieuwste bovenaan. Formaat: datum — wie — wat.
 
+## 2026-12-27 — Claude — kaarten aan de eigen kant van de tafel (#37)
+- Koen: "de kaarten staan bij de verkeerde spelers".
+- Oorzaak: in hotseat lagen de open kaarten altijd rechtsonder, bij speler 1. In de beurt van speler 2 lagen zijn kaarten dus bij speler 1, en die van speler 1 dicht linksboven bij speler 2.
+- Nu houdt elke speler zijn kaarten aan zijn eigen kant: speler 1 rechtsonder, speler 2 linksboven, net als zijlijn en P.C. Open liggen die van wie aan de beurt is; die van de ander liggen dicht, met een rug in zijn eigen kleur (blauw voor speler 1, rood voor speler 2). Solo en online veranderen niet.
+- Getest: screenshots in hotseat (beide beurten, ook met 8 kaarten) en solo. Een kaart spelen als speler 2 werkt, en de vliegende kaart vertrekt linksboven. Verder `npm test` (75), de rooktest en de online-test (5 kaarten gespeeld, borden 257× gelijk).
+- Koen vroeg ook om de echte Pokémon (de eerste 151, met Mew) in plaats van de eigen figuren. Dat heeft Claude niet gedaan: Schijfduel blijft eigen figuren en plaatjes houden. De site op GitHub Pages is bovendien openbaar.
+- #9 stap 4c (kaarten via de regels) ligt even stil voor deze fix.
+
 ## 2026-12-06 — Claude — gevechten via de regels (#9, stap 4b)
 - Stap 4a (PR #35) samengevoegd.
 - 4b: een aanval gaat nu net als inzetten en lopen via `voerUit()` en de regels. Speler, computer en online gebruiken hetzelfde pad.
